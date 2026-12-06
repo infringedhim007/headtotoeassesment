@@ -74,6 +74,8 @@ nav button[aria-selected=true]{background:var(--ceil);color:#fff;border-color:va
 @media(max-width:760px){.stage{height:38vh;min-height:240px}}
 .stimer{position:absolute;right:10px;top:10px;display:none;background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;z-index:2}
 .kbbtn[hidden]{display:none}
+.micst{margin:0;font-size:14px;font-weight:700;color:var(--ceil);order:3}.micst.err{color:var(--miss)}.micst[hidden]{display:none}
+.safari{background:var(--miss);color:#fff;border-radius:14px;padding:12px 14px;font-weight:700;margin:8px 0}
 body.touch .mic,body.touch .kbbtn{display:none!important}
 .mic.on{background:var(--miss);border-color:var(--miss)}
 .mic{min-width:212px;justify-content:center}
@@ -97,6 +99,7 @@ body.touch textarea::placeholder{color:var(--ceil);font-weight:700;opacity:1}
  body.exam-on .panel>*{order:5}
  body.exam-on .panel .row{order:1;flex-wrap:nowrap}
  body.exam-on .panel .tw{order:2}
+ body.exam-on .micst{order:3;font-size:13px}
  body.exam-on #howto,body.exam-on .partial,body.exam-on .bar,body.exam-on .stats,body.exam-on .seg,body.exam-on .tog,body.exam-on .live{display:none}
  body.exam-on .big,body.exam-on .pausebtn,body.exam-on .kbbtn{min-height:44px;font-size:15px;padding:0 10px;white-space:nowrap}
  body.exam-on textarea{min-height:0;height:88px;padding:10px 12px}
@@ -160,6 +163,7 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
     <p class="hint" id="howto">Tap <b>🎤 Talk</b> to start. On iPhone it opens the keyboard. Then tap the keyboard’s 🎤 (bottom right) and talk to the patient. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”).</p>
     <div class="tw"><textarea id="talk" placeholder="Your words land here as you speak (or type). Grading is live." autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
     <button class="mic" id="micBtn" type="button" aria-label="Talk"><span aria-hidden="true">🎤</span><span id="micLbl">Start talking</span></button></div>
+    <p class="micst" id="micst" hidden></p>
     <div class="kbhint" id="kbhint" role="status">Now tap the 🎤 on your keyboard, bottom right ↘</div>
     <p class="partial" id="partial"></p>
     <div class="bar"><i id="barFill"></i></div>
@@ -750,7 +754,7 @@ function finish(){
   update();const map={};for(const reg in regionOf){let a=0,b=0;regionOf[reg].forEach(i=>{a+=last.res[i].score;b+=ITEMS[i].pts});map[reg]=a/b}finalGlow(map);
   saveHist();renderResults();showTab("results");
 }
-tapBind($("startBtn"),()=>{unlockVoice();if(running){finish();return}start(false);if(touch){if(nativeMic&&startListening())return;talk.focus();lastHintLen=0;showKbHint()}});
+tapBind($("startBtn"),()=>{if(running){unlockVoice();finish();return}start(false);if(touch){if(nativeMic&&startListening()){unlockVoice();return}talk.focus();lastHintLen=0;showKbHint()}unlockVoice()});
 
 /* ---------- mic: Claude dictation, else browser speech, else keyboard ---------- */
 let dict=null,rec=null,micOn=false,want=false,recText="";
@@ -758,11 +762,15 @@ const micBtn=$("micBtn");
 const touch=matchMedia("(pointer:coarse)").matches;let srOk=null;
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
-const nativeMic=!!SRc&&!framed; // own web address: the app can use the mic itself
+const UA=navigator.userAgent,iOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const iosNotSafari=iOS&&/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|DuckDuckGo|YaBrowser/.test(UA);
+const nativeMic=!!SRc&&!framed&&!iosNotSafari; // own web address in Safari: the app can use the mic itself
+function micSay(t,err){const m=$("micst");m.hidden=!t;m.textContent=t||"";m.classList.toggle("err",!!err)}
+if(iosNotSafari&&!framed){const d=document.createElement("div");d.className="safari";d.textContent="This browser can’t use the microphone. Open this page in Safari: copy the address, open Safari, paste it.";document.querySelector(".wrap").prepend(d)}
 const KB_PH="Tap here, then tap the 🎤 on your keyboard (bottom right) and talk to the patient.";
 function kbMode(){document.body.classList.add("touch");talk.placeholder=KB_PH;$("howto").innerHTML="Tap <b>Start exam</b>. The keyboard opens with the cursor in the box. Tap the 🎤 on your keyboard (bottom right) and talk to the patient. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”)."}
 if(touch&&!nativeMic)kbMode();
-if(nativeMic){talk.placeholder="Tap 🎤 Start talking. Your words appear here as you speak.";$("howto").innerHTML="Tap <b>Start exam</b> and allow the microphone. The patient listens while the button says <b>Listening</b>. Just talk; no keyboard needed. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”).";$("kbBtn").hidden=true}
+if(nativeMic){talk.placeholder="Tap 🎤 Start talking. Your words appear here as you speak.";$("howto").innerHTML="Tap <b>Start exam</b> and allow the microphone. The patient listens while the button says <b>Listening</b>. Just talk; no keyboard needed. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”).";$("kbBtn").hidden=true;setTimeout(()=>micSay("Mic ready: tap Start exam, then Allow."),0)}
 function showMic(){}
 const kb=$("kbhint");let kbT=null;
 function placeHint(){const vv=window.visualViewport;const bottomGap=vv?Math.max(0,innerHeight-(vv.height+vv.offsetTop)):0;kb.style.bottom=(bottomGap+10)+"px"}
@@ -778,27 +786,31 @@ tapBind($("kbBtn"),()=>{talk.blur();kb.classList.remove("on")});
 function setLbl(){$("micLbl").textContent=want?"Listening… tap to stop":"Start talking";micBtn.classList.toggle("on",want)}
 function append(t){t=t.trim();if(!t)return;talk.value=(talk.value.trim()+" "+t).trim()+" ";partialTxt="";$("partial").textContent="";sched()}
 function stopMic(){want=false;micOn=false;try{dict&&dict.stop()}catch(e){}try{rec&&rec.stop()}catch(e){}setLbl()}
-function recStart(){if(!rec)return;try{rec.start()}catch(e){}}
+function recStart(){if(!rec)return;try{rec.start();if(nativeMic)micSay("Starting mic…")}catch(e){if(nativeMic&&!/already|InvalidState/i.test(String(e&&(e.name+e.message))))micSay("Mic couldn’t start: "+(e&&e.message||e),1)}}
 function startListening(){ // must run inside the tap
   if(dict){want=true;setLbl();dict.start().then(()=>{micOn=true;setLbl()}).catch(e=>{want=false;setLbl();if(String(e&&e.code||e).includes("not_granted")){dict=null;talk.focus()}});return true}
   if(rec&&srOk!==false&&(nativeMic||!touch)){want=true;recText="";setLbl();recStart();return true}
   return false}
 tapBind(micBtn,()=>{
-  unlockVoice();if(running&&paused)togglePause();
-  if(want){stopMic();return}
+  if(running&&paused)togglePause();
+  if(want){stopMic();micSay("Mic off. Tap Start talking to listen again.");return}
   if(!running)start(false);
-  if(startListening())return;
+  if(startListening()){unlockVoice();return}
+  unlockVoice();
   talk.focus();const L=talk.value.length;talk.setSelectionRange(L,L);lastHintLen=L;showKbHint()});
 (function initSR(){if(!SRc)return;
   try{rec=new SRc()}catch(e){rec=null;return}
   rec.continuous=!touch;rec.interimResults=true;rec.lang="en-US"; // iPhone: one phrase at a time, auto-restart
   let doneIdx=0;
-  rec.onstart=()=>{srOk=true;micOn=true;doneIdx=0;setLbl()};
+  rec.onstart=()=>{srOk=true;micOn=true;doneIdx=0;setLbl();if(nativeMic)micSay("🎤 Listening. Talk to the patient.")};
   rec.onresult=e=>{let tmp="";for(let i=doneIdx;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){append(r[0].transcript);doneIdx=i+1}else tmp=(tmp&&r[0].transcript.startsWith(tmp))?r[0].transcript:(tmp+" "+r[0].transcript).trim()}
-    partialTxt=tmp;$("partial").textContent=tmp;sched()};
-  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){srOk=false;want=false;micOn=false;setLbl();
-      if(touch){kbMode();showKbHint("Mic not allowed here. Tap the text box, then the 🎤 on your keyboard.")}else if(!dict){talk.focus();showKbHint()}}};
-  rec.onend=()=>{micOn=false;if(partialTxt)append(partialTxt);if(want&&!paused){setTimeout(()=>{if(want)recStart()},120)}setLbl()};
+    partialTxt=tmp;$("partial").textContent=tmp;if(nativeMic)micSay("🎤 Hearing you…");sched()};
+  const ERR={"not-allowed":"Microphone blocked. iPhone: Settings › Apps › Safari › Microphone → Allow, then reload this page.","service-not-allowed":"Voice input is off. Turn on Settings › General › Keyboard › Enable Dictation (and Siri), make sure you’re in Safari, then reload.","audio-capture":"No microphone found, or another app is using it. Close other apps using the mic and try again.","network":"Voice input needs internet. Check Wi-Fi/cell and try again.","language-not-supported":"English voice input isn’t available. Check Settings › General › Keyboard › Dictation Languages."};
+  rec.onerror=e=>{const code=e.error||"unknown";if(code==="no-speech"||code==="aborted"){if(nativeMic)micSay("🎤 Listening… (didn’t hear anything yet)");return}
+    if(nativeMic)micSay("Mic problem ("+code+"): "+(ERR[code]||"Tap Start talking to try again."),1);
+    if(code==="not-allowed"||code==="service-not-allowed"||code==="audio-capture"||code==="language-not-supported"){srOk=false;want=false;micOn=false;setLbl();
+      if(!touch&&!dict){talk.focus();showKbHint()}}};
+  rec.onend=()=>{micOn=false;if(partialTxt)append(partialTxt);if(want&&!paused){setTimeout(()=>{if(want)recStart()},120)}else if(nativeMic&&!want&&srOk!==false)micSay("Mic off. Tap Start talking to listen again.");setLbl()};
 })();
 if(window.claude&&claude.use){
   claude.use("dictation").then(d=>{if(!d)return;dict=d;showMic();
