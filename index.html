@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Patient: Head to Toe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#15202b;--mut:#5b6b7c;--line:#dde5ee;--ceil:#2d6cb5;--ceil2:#e3eefa;--ok:#1f8a5b;--part:#b7791f;--miss:#d2492f}
+</style>
+<style>
+/* VOICE: calm, clinical, encouraging; a study partner, not a game show.
+   IDEA: a sim-lab exam room; the patient sits on the table, your chart grades you.
+   PICTURE: a live 3D patient whose body lights up where you've assessed.
+   COLOUR and TYPE: ceil-blue scrubs (dominant), white chart paper, coral for misses; Atkinson Hyperlegible.
+   LAYOUT: patient on top, talk box and score below; results as a ruled chart. */
+:root{color-scheme:light dark}
+@supports (color:light-dark(#000,#fff)){:root{--bg:light-dark(#f4f7fb,#0e141b);--card:light-dark(#ffffff,#16202b);--ink:light-dark(#15202b,#e8eef5);--mut:light-dark(#5b6b7c,#93a4b6);--line:light-dark(#dde5ee,#253242);--ceil:light-dark(#2d6cb5,#6ea6e8);--ceil2:light-dark(#e3eefa,#1b2c40);--ok:light-dark(#1f8a5b,#4cc98d);--part:light-dark(#b7791f,#e7b35a);--miss:light-dark(#d2492f,#ff7a5e)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--ceil);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,12px) 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:14px 0 10px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.05;margin:0;flex:1;text-wrap:balance}
+h1 small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:4px}
+.score{background:var(--ceil);color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+nav button{flex:none;border-radius:999px;min-height:40px}
+nav button[aria-selected=true]{background:var(--ceil);color:#fff;border-color:var(--ceil)}
+</style>
+<div class="wrap">
+<header>
+  <h1>Virtual patient<small>Head-to-toe assessment, graded from your own sheet</small></h1>
+  <span class="score" id="scorePill">0%</span>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="exam" aria-selected="true">Exam</button>
+  <button role="tab" data-tab="results" aria-selected="false">Results</button>
+  <button role="tab" data-tab="sheet" aria-selected="false">Her sheet</button>
+  <button role="tab" data-tab="history" aria-selected="false">History</button>
+</nav>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:min(52vh,520px);min-height:300px;border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 50% 10%,light-dark(#ffffff,#1d2a38) 0%,light-dark(#dbe6f2,#0b1118) 100%);border:1px solid var(--line)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.bubble{position:absolute;left:12px;top:12px;max-width:70%;background:var(--card);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:15px;box-shadow:0 6px 20px #0002;opacity:0;transform:translateY(-6px);transition:.25s}
+.bubble.on{opacity:1;transform:none}
+.bubble b{display:block;font-size:12px;color:var(--mut);font-weight:400}
+.pose{position:absolute;right:12px;top:12px;background:var(--ceil2);color:var(--ceil);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700}
+.toasts{position:absolute;left:12px;right:12px;bottom:64px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+.toast{background:var(--ok);color:#fff;border-radius:10px;padding:7px 12px;font-size:15px;font-weight:700;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;animation:tin .5s ease-out}
+.toast.p{background:var(--part)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.nogl{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:var(--mut)}
+.rot{position:absolute;right:12px;top:54px;min-height:36px;font-size:13px;padding:0 12px}
+.cap{position:absolute;left:0;right:0;bottom:0;background:#0e141bd9;color:#fff;padding:9px 14px;font-size:15px;font-weight:700;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cap.on{opacity:.94}
+.paused{position:absolute;inset:0;display:none;place-items:center;align-content:center;background:#0e141bcc;color:#fff;font-size:34px;font-weight:700;text-align:center;gap:6px;z-index:3}
+.paused small{display:block;font-size:15px;font-weight:400}
+.paused.on{display:grid}
+.pausebtn{min-height:52px;font-weight:700;font-size:16px;padding:0 18px}
+.pausebtn[hidden]{display:none}
+@media(max-width:760px){.stage{height:38vh;min-height:240px}}
+.stimer{position:absolute;right:10px;top:10px;display:none;background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;z-index:2}
+.kbbtn[hidden]{display:none}
+body.touch .mic,body.touch .kbbtn{display:none!important}
+.mic.on{background:var(--miss);border-color:var(--miss)}
+.mic{min-width:212px;justify-content:center}
+body.touch .tw textarea{padding-bottom:12px}
+body.touch textarea::placeholder{color:var(--ceil);font-weight:700;opacity:1}
+@media(max-width:760px){
+ body.exam-on header,body.exam-on nav,body.exam-on #howtoBox{display:none}
+ body.exam-on .wrap{padding-top:6px}
+ body.exam-on .stage{height:min(30vh,230px);min-height:180px}
+ body.exam-on .pose,body.exam-on .rot{display:none}
+ body.exam-on .stimer{display:block}
+ body.exam-on .bubble{font-size:14px;padding:6px 10px;max-width:50%;top:8px;left:8px}
+ body.exam-on .stimer{top:8px;right:8px}
+ body.exam-on .bubble b{display:none}
+ body.exam-on .cap{font-size:13px;padding:6px 10px}
+ body.exam-on .toasts{bottom:46px}
+ body.exam-on .toast{font-size:13px;padding:5px 10px}
+ body.exam-on .toast:not(:last-child){display:none}
+ body.exam-on .grid{gap:8px}
+ body.exam-on .panel{padding:10px;gap:8px;border-radius:14px}
+ body.exam-on .panel>*{order:5}
+ body.exam-on .panel .row{order:1;flex-wrap:nowrap}
+ body.exam-on .panel .tw{order:2}
+ body.exam-on #howto,body.exam-on .partial,body.exam-on .bar,body.exam-on .stats,body.exam-on .seg,body.exam-on .tog,body.exam-on .live{display:none}
+ body.exam-on .big,body.exam-on .pausebtn,body.exam-on .kbbtn{min-height:44px;font-size:15px;padding:0 10px;white-space:nowrap}
+ body.exam-on textarea{min-height:0;height:88px;padding:10px 12px}
+ body.exam-on .tw:focus-within .mic{display:none}
+ body.exam-on .tw .mic{min-height:44px;bottom:8px;right:8px}
+}
+</style>
+<section id="exam">
+<div class="grid">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="3D virtual patient"></canvas>
+    <div class="nogl" id="nogl">3D view couldn't load here. Grading still works below.</div>
+    <div class="bubble" id="bubble"><b>Patient</b><span id="bubbleTxt"></span></div>
+    <div class="pose" id="pose">Sitting on table</div>
+    <div class="stimer" id="stimer"></div>
+    <div class="cap" id="cap"></div>
+    <div class="paused" id="pausedOv">Paused<small>Timer stopped. Tap Resume when ready.</small></div>
+    <div class="toasts" id="toasts"></div>
+    <button class="rot" id="resetView" type="button">Reset view</button>
+  </div>
+
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.big{background:var(--ceil);color:#fff;border-color:var(--ceil);font-weight:700;flex:1;min-height:52px;font-size:17px}
+.big.stop{background:var(--miss);border-color:var(--miss)}
+.tw{position:relative}.tw textarea{padding-bottom:64px}
+.mic{position:absolute;right:10px;bottom:12px;min-height:52px;border-radius:999px;padding:0 18px;display:flex;gap:6px;align-items:center;background:var(--ceil);color:#fff;border-color:var(--ceil);font-weight:700;font-size:16px;box-shadow:0 4px 14px #0003}
+.kbhint{position:fixed;right:10px;z-index:50;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;box-shadow:0 6px 20px #0004;display:none;max-width:260px}
+.kbhint.on{display:block;animation:tin .25s}
+.kbhint::after{content:"";position:absolute;right:26px;bottom:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.mic.on{background:var(--miss);color:#fff;border-color:var(--miss);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #d2492f33}}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;background:var(--bg);resize:vertical}
+.hint{font-size:14px;color:var(--mut);margin:0}
+.partial{font-size:14px;color:var(--ceil);min-height:1.4em;margin:0;font-style:italic}
+.bar{height:10px;border-radius:99px;background:var(--ceil2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.stats{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;gap:8px;flex-wrap:wrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ceil2);color:var(--ceil);font-weight:700}
+.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.tog input{width:20px;height:20px;accent-color:var(--ceil)}
+.live{max-height:300px;overflow:auto;border-top:1px solid var(--line);padding-top:8px;display:none}
+.live.on{display:block}
+#timeTxt.low{color:var(--miss);font-weight:700}
+.howto{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.howto h2{margin:0 0 10px}
+.howto ol,.howto ul{margin:0;padding-left:22px;display:grid;gap:10px}
+.howto h3{font-size:17px;margin:18px 0 8px;color:var(--ceil)}
+.howto li::marker{color:var(--ceil);font-weight:700}
+.howto p{margin:12px 0 0;font-size:14px;color:var(--mut)}
+</style>
+  <div class="panel">
+    <div class="row">
+      <button class="big" id="startBtn" type="button">Start exam</button>
+      <button class="pausebtn" id="pauseBtn" type="button" hidden>Pause</button>
+      <button class="pausebtn kbbtn" id="kbBtn" type="button" hidden>⌄ Keyboard</button>
+    </div>
+    <p class="hint" id="howto">Tap <b>🎤 Talk</b> to start. On iPhone it opens the keyboard. Then tap the keyboard’s 🎤 (bottom right) and talk to the patient. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”).</p>
+    <div class="tw"><textarea id="talk" placeholder="Your words land here as you speak (or type). Grading is live." autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+    <button class="mic" id="micBtn" type="button" aria-label="Talk"><span aria-hidden="true">🎤</span><span id="micLbl">Start talking</span></button></div>
+    <div class="kbhint" id="kbhint" role="status">Now tap the 🎤 on your keyboard, bottom right ↘</div>
+    <p class="partial" id="partial"></p>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="stats"><span id="ptsTxt">0 / 0 points</span><span id="itemsTxt">0 items</span><span id="critTxt">♥ 0 of 9 critical</span><span id="timeTxt">30:00 left</span></div>
+    <div class="seg" role="group" aria-label="Mode">
+      <button type="button" id="modeTest" aria-pressed="true">Test mode</button>
+      <button type="button" id="modePrac" aria-pressed="false">Practice (show checklist)</button>
+    </div>
+    <label class="tog"><input type="checkbox" id="voiceTog" checked> Patient talks out loud</label>
+    <div class="live" id="live"></div>
+  </div>
+</div>
+<div class="howto" id="howtoBox">
+  <h2>How to use</h2>
+  <h3>Before your first exam (one time)</h3>
+  <ul>
+    <li><b>Turn on dictation.</b> iPhone: <b>Settings › General › Keyboard › Enable Dictation</b>. Mac: <b>System Settings › Keyboard › Dictation</b>.</li>
+    <li><b>Make it an app.</b> In Safari, tap <b>Share › Add to Home Screen</b> (iPhone) or <b>File › Add to Dock</b> (Mac). It opens like an app.</li>
+    <li><b>Turn the volume up</b> so you can hear the patient. If it’s silent, check that the phone isn’t on silent.</li>
+    <li>Use a quiet room. Background TV or talking gets typed into your answer.</li>
+  </ul>
+  <h3>Taking the exam</h3>
+  <ol>
+    <li><b>Start the exam.</b> iPhone: tap <b>Start exam</b>. The keyboard opens and the screen switches to exam view (patient on top, your words right under it). Tap the 🎤 <b>on the keyboard</b> (bottom right) and start talking. That keyboard mic is the only way to talk on iPhone; if the keyboard closes, tap the text box and the keyboard 🎤 again. Mac/computer: click <b>🎤 Start talking</b>, or press the 🎤 key / Edit › Start Dictation. On a Mac, press the 🎤 key or choose Edit › Start Dictation.</li>
+    <li><b>Talk to the patient like it’s real.</b> Say your actions out loud (“I’m performing hand hygiene”, “I’m going to check your carotid pulses one at a time”). It can only grade what it hears.</li>
+    <li><b>Say findings the way your sheet says them.</b> Every key word is a point; leaving out “bilaterally” or “equal” costs points. Numbers work either way (“five out of five” or “5/5”).</li>
+    <li><b>Never skip a <span class="crit" style="margin:0">♥</span> step.</b> Nine critical safety steps: hand hygiene, name and DOB, privacy/draping, general survey, thorax, breath sounds front and back, carotids, Romberg. Missing any one is an automatic fail, whatever the score. The counter under the score shows how many you’ve done.</li>
+    <li><b>Watch the patient.</b> It moves when you give a command (ROM, face, eyes, positions), answers out loud, and the body lights up green where you’ve assessed. The bar at the bottom says which step it’s acting out.</li>
+    <li><b>Pause if something goes wrong.</b> Tap <b>Pause</b> to stop the clock if the mic or dictation acts up. Fix the text if needed, then tap <b>Resume</b> or 🎤 Talk.</li>
+    <li><b>Finish.</b> Tap <b>Finish &amp; grade</b>, or the exam ends and grades itself at 0:00.</li>
+  </ol>
+  <h3>If dictation stops or mishears</h3>
+  <ul>
+    <li>Dictation shuts off on its own after a pause in talking. Just tap the 🎤 again. Your words stay in the box.</li>
+    <li>You can type or fix words in the box any time; grading updates as you go.</li>
+    <li>On the Results screen, tap <b>I said it</b> on anything it misheard to give yourself credit.</li>
+    <li>If the mic picks up the patient’s voice, those words don’t count toward your score. If the patient talking stops your dictation, turn off <b>Patient talks out loud</b>.</li>
+  </ul>
+  <h3>Results and history</h3>
+  <ul>
+    <li>Results show missed steps, partly said steps (with the missing words in red), and complete steps. Use the <b>♥ Critical</b> filter to review just the safety steps.</li>
+    <li><b>Test mode</b> hides the checklist. <b>Practice</b> shows it filling in as you go.</li>
+    <li>History is saved on this device only: your iPhone and Mac keep separate lists. <b>Clear results</b> and <b>Clear history</b> need two taps.</li>
+  </ul>
+</div>
+</section>
+
+<style>
+section[hidden]{display:none}
+.res-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:8px}
+.ring{font-size:clamp(44px,9vw,64px);font-weight:700;line-height:1;color:var(--ceil);font-variant-numeric:tabular-nums}
+.ring small{display:block;font-size:14px;color:var(--mut);font-weight:400;margin-top:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700;background:var(--ceil2)}
+.chip.m{color:var(--miss)}.chip.p{color:var(--part)}.chip.o{color:var(--ok)}
+h2{font-size:22px;margin:22px 0 8px}
+.sec{margin:16px 0 4px;font-size:15px;font-weight:700;color:var(--ceil);border-bottom:2px solid var(--ceil2);padding-bottom:4px}
+.it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);align-items:start}
+.it .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;margin-top:1px}
+.it.m .ic{background:var(--miss)}.it.p .ic{background:var(--part)}.it.o .ic{background:var(--ok)}.it.x .ic{background:var(--ceil)}
+.it .t{font-size:15px}
+.it .miss{font-size:13px;color:var(--mut);margin-top:3px}
+.it .miss em{font-style:normal;color:var(--miss);font-weight:700}
+.it .pts{font-size:13px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.it button{min-height:32px;font-size:12px;padding:0 8px;margin-top:4px;border-radius:8px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.filters button{min-height:36px;border-radius:999px;font-size:14px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.empty{color:var(--mut);padding:24px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 6px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right}
+.crit{color:#e0245e;font-weight:700;margin-left:4px}
+.res-top{grid-template-columns:minmax(0,1fr)}@media(min-width:601px){.res-top{grid-template-columns:auto minmax(0,1fr)}}
+.failbox,.passbox{border-radius:16px;padding:14px 16px;margin-top:14px;border:2px solid}
+.failbox{border-color:var(--miss);background:light-dark(#fdecea,#3a1712)}
+.passbox{border-color:var(--ok);background:light-dark(#e8f6ef,#0f2d20)}
+.failbox b,.passbox b{font-size:18px;display:block}
+.failbox ul{margin:8px 0 0;padding-left:20px}
+.clr{margin-top:20px;display:flex;justify-content:flex-start}
+.clr button{color:var(--miss);border-color:var(--miss);font-weight:700}
+.clr button.arm{background:var(--miss);color:#fff}
+</style>
+<section id="results" hidden>
+  <div id="resBody"><p class="empty">Finish an exam to see what you got and what you missed.</p></div>
+  <div class="clr"><button type="button" id="clrRes">Clear results</button></div>
+</section>
+<section id="sheet" hidden>
+  <h2>Her head-to-toe sheet</h2>
+  <p class="hint"><span class="crit" style="margin:0">♥</span> = critical safety step. Missing any one is an automatic fail, no matter the score.</p>
+  <p class="hint">Exactly as written. The app grades against these lines; each key word or finding is worth a point.</p>
+  <div id="sheetBody"></div>
+</section>
+<section id="history" hidden>
+  <h2>Past attempts</h2>
+  <p class="hint">Saved on this device only.</p>
+  <div id="histBody"></div>
+  <div class="clr"><button type="button" id="clrHist">Clear history</button></div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+{
+// Head-to-toe checklist: text = her exact wording. a = anchor regex, k = scored key groups.
+const SECTIONS=["Introduction","General survey","Head & face","Cranial nerves V & VII","Eyes","Nose & mouth","Ears","Neck","Neck range of motion","Thorax & lungs","Cardiac","Upper extremities","Lower extremities","Ankles","Abdomen","Shoulders","Elbows","Forearms","Wrists","Strength & coordination","Hips","Knees","Spine","Gait, balance & closing"];
+const SYM="symmetric",BIL="bilateral",FIVE="5 out of 5",G2="grade 2|2 plus|plus 2",LIM="limitation|limited",PAIN="pain";
+function rom(s,r,t,cue,term,extra){return {s,r,t,a:term,k:[cue,term],w:[7,7],...(extra||{})}}
+function full(s,r,t,a,joint,nb){return {s,r,t,a,k:["full","active","range of motion|motion",joint].concat(nb?[]:[BIL]),w:[12,14]}}
+const ITEMS=[
+// 0 Introduction
+{s:0,r:"head",t:"Introduce self",a:"my name is|introduc|i will be your nurse|i'?m your (student )?nurse|i am your (student )?nurse",k:["my name is|introduc|your (student )?nurse"]},
+{s:0,r:"hands",t:"Hand hygiene",a:"hand hygiene|wash(ing)? my hands|sanitiz|hand ?wash",k:["hand hygiene|wash(ing)? my hands|sanitiz|hand ?wash"],n:"goodbye|bye\\b"},
+{s:0,r:"head",t:"Ask for name and DOB",a:"date of birth|birthday|dob|when were you born",k:["your (full )?name|name and","date of birth|birthday|dob|born"],w:[14,14],p:"Margaret Ellis. March 14th, 1968."},
+{s:0,r:"head",t:"Say why you’re here and ask for permission to do assessment",a:"permission|is (it|that) (ok|okay|alright|all right)|(ok|okay|alright) if i|may i|do i have your",k:["here (to|for)|going to (do|perform)|i'?m here|i am here|assess|exam|head to toe","permission|is (it|that) (ok|okay|alright)|(ok|okay|alright) if i|may i|do i have your"],w:[22,8],p:"Sure, go ahead."},
+{s:0,r:"body",t:"Maintain privacy at all times with draping",a:"privacy|drap|curtain|cover you",k:["privacy","drap|curtain|cover"],w:[10,10]},
+// 1 General survey
+{s:1,r:"body",t:"“Patient is alert, kempt, sitting upright, and in no apparent distress. Speech is clear and coherent, behavior is cooperative, and mood appears relaxed.”",a:"alert|kempt|apparent distress",k:["alert","kempt|well groomed","sitting upright|upright","no apparent distress|no distress|nad","speech is clear|clear and coherent","coherent","cooperative","relaxed"],w:[8,40]},
+// 2 Head & face
+{s:2,r:"head",t:"“Head is normocephalic, symmetrical, free of lesions, masses or swelling, with no involuntary facial movements”",a:"normocephalic|normo ?cephalic|normal cephalic|normocephalic",k:["head","normocephalic|normo ?cephalic|normal cephalic",SYM,"lesion","mass","swelling","involuntary"],w:[6,25]},
+{s:2,r:"head",t:"“Face is symmetrical, with no lesions, swelling, or redness. Skin color is consistent with complexion”",a:"face is|face\\b",k:["face",SYM,"lesion","swelling","redness","complexion"],w:[4,24]},
+{s:4,r:"eyes",t:"Pull down lower lids “Conjunctiva is pink and moist, sclera is China white, and there is no redness, or discharge. Eyelids are symmetrical and not drooping”",a:"conjunctiva|sclera",k:["lower lid|lids? down|pull down","conjunctiva","pink","moist","sclera","china white|chinese white|white","redness|discharge","eyelids?","droop|ptosis"],w:[14,32]},
+// 3 CN V & VII
+{s:3,r:"head",t:"Ask to close eyes and use cotton on forehead, cheeks, chin. “Tell me if you can feel this”",a:"feel this|feel that|can you feel",k:["close (your )?eyes","cotton|forehead|cheeks?|chin","feel this|feel that|can you feel"],w:[16,6],p:"Yes, I can feel that."},
+{s:3,r:"head",t:"“I’m going to push up on your jaw and see if you can open it”",a:"jaw",k:["push","jaw","open"],w:[8,10],p:"Okay."},
+{s:3,r:"head",t:"“Cranial nerve 5-Trigeminal, intact”",a:"trigeminal|cranial nerve 5|nerve 5|cn 5",k:["cranial nerve 5|nerve 5|cn 5","intact"],w:[6,8]},
+{s:3,r:"head",t:"Ask to puff cheeks, smile, and raise eyebrows",a:"puff|eyebrow",k:["puff","smile","eyebrows?|brows"],w:[10,10]},
+{s:3,r:"head",t:"“Cranial nerve 7-facial is intact”",a:"cranial nerve 7|nerve 7|cn 7|facial (nerve )?(is )?intact",k:["cranial nerve 7|nerve 7|cn 7","intact"],w:[6,8]},
+// 4 Eyes
+{s:4,r:"eyes",t:"Get Jaegar and ask them to cover each eye and read the smallest line. State acuity and “cranial nerve 2-Optic is intact”",a:"jaeger|jaegar|jager|yeager|jaguar|smallest line|optic|cranial nerve 2",k:["jaeger|jaegar|jager|yeager|jaguar|eye chart|card","cover","smallest line|smallest","acuity|\\d+ out of \\d+|\\d+ \\d+ vision","cranial nerve 2|nerve 2|cn 2","intact"],w:[20,25]},
+{s:4,r:"eyes",t:"Look at pupils, state measurement, equal, and round",a:"millimet|\\d mm|round",k:["pupils?","\\d ?(mm|millimet)|millimet","equal","round"],w:[10,10]},
+{s:4,r:"eyes",t:"Put hand on nose and shine light on either side",a:"shine|penlight|pen light|flashlight|hand on (your )?nose",k:["nose","light"],w:[10,12]},
+{s:4,r:"eyes",t:"“Pupils are reactive to direct and consensual light, bilaterally”",a:"reactive|consensual",k:["pupils?","reactive","direct","consensual","light",BIL],w:[6,14]},
+{s:4,r:"eyes",t:"Ask them to look at finger at arm’s length away and move toward face. “Pupils are accommodating, bilaterally”",a:"accommodat",k:["finger","arms? length","toward (your |the )?face|towards (your |the )?face","accommodat",BIL],w:[25,8]},
+{s:4,r:"eyes",t:"Do six cardinal fields",a:"cardinal",k:["six|6","cardinal"],w:[4,4]},
+{s:4,r:"eyes",t:"“Extraocular movements are intact in all six cardinal fields, with no nystagmus. Cranial nerves 3-oculomotor, 4-trochlear, and 6-abducens, are intact”",a:"extraocular|extra ocular|nystagmus|oculomotor|ocular motor|trochlear|abducens|nerves? 3\\b",k:["extraocular|extra ocular","intact","cardinal","nystagmus","nerve 3|cn 3","nerve 4|cn 4|\\b3 (and )?4\\b|\\b3 \\w+ (and )?4\\b","nerve 6|cn 6|\\b4 (and )?6\\b|\\b4 \\w+ (and )?6\\b|and 6\\b"],w:[12,35]},
+// 5 Nose & mouth
+{s:5,r:"nose",t:"Look at nose, ask them to hold one nostril at a time and breathe.",a:"nostril",k:["nose","nostril","breathe?"],w:[12,10]},
+{s:5,r:"nose",t:"“Nose is free of discharge, and nares are patent bilaterally.”",a:"patent|nares",k:["nose","discharge","nares|nostrils","patent",BIL],w:[12,10]},
+{s:5,r:"mouth",t:"Have them pull down lower lip, look inside mouth with light “Buccal mucosa and gums are pink, moist, and free of lesions. Teeth are partially intact”",a:"buccal|buckle|bucal|mucosa|gums",k:["lower lip","mouth","buccal|buckle|bucal","mucosa","gums","pink","moist","lesion","teeth","partially"],w:[18,25]},
+{s:5,r:"mouth",t:"Tell them to open mouth and say ahhh",a:"say a+h*\\b|a+h+\\b",k:["open (your )?mouth|open wide","a+h+\\b|say a\\b"],w:[8,4],p:"Ahhhh."},
+{s:5,r:"mouth",t:"“Uvula is midline and the soft palate rises symmetrically. Pharynx is pink and moist, without erythema or exudate. Tonsils are a 1 plus bilaterally, without redness or discharge. Cranial nerves 9-glossopharyngeal and ten-vagus are intact”",a:"uvula|soft palate|pharynx|tonsils?",k:["uvula","midline","soft palate","rises",SYM,"pharynx","pink","moist","erythema","exudate","tonsils?","1 plus|plus 1|1 positive","redness|discharge","nerve 9|cn 9","nerve 10|cn 10|\\b9 (and )?10\\b|\\b9 \\w+ (and )?10\\b|and 10\\b","intact"],w:[6,70]},
+{s:5,r:"mouth",t:"Ask them to stick out tongue and move it front left to right. Ask them to say, “Light, tight, dynamite”.",a:"lighttightdynamite|dynamite|stick out (your )?tongue",k:["stick out|tongue out","tongue","left (to|and) right|side to side","lighttightdynamite|dynamite"],w:[18,10],p:"Light, tight, dynamite."},
+{s:5,r:"mouth",t:"“Tongue protrudes midline, strength is equal bilaterally, and articulation is clear. Cranial nerve 12-hypoglossal is intact”",a:"protrud|hypoglossal|hypo glossal|articulation|nerve 12",k:["tongue","protrud","midline","strength","equal",BIL,"articulation","clear","cranial nerve 12|nerve 12|cn 12","intact"],w:[8,30]},
+// 6 Ears
+{s:6,r:"ears",t:"Inspect ears",a:"ears?\\b",k:["inspect|look|check|exam","ears?\\b"],w:[6,4],g:1},
+{s:6,r:"ears",t:"“Ears are symmetrical, free of redness, swellings, and lesions”",a:"ears (are|is)",k:["ears",SYM,"redness","swelling","lesion"],w:[2,14]},
+{s:6,r:"ears",t:"Rub fingers in each ear",a:"\\brub",k:["rub","fingers?","each ear|both ears|ear"],w:[6,10],p:"Yes, I can hear that on both sides."},
+{s:6,r:"ears",t:"“Cranial nerve 8- vestibulocochlear is intact”",a:"vestibulocochlear|vestibulo ?cochlear|vestibular|cochlear|cranial nerve 8|nerve 8|cn 8",k:["cranial nerve 8|nerve 8|cn 8","intact"],w:[6,8]},
+// 7 Neck
+{s:7,r:"neck",t:"Look at neck",a:"neck",k:["neck"],w:[4,4],g:1},
+{s:7,r:"neck",t:"“Neck is symmetrical, with no visible swelling or masses. Trachea is midline”",a:"trachea",k:["neck",SYM,"swelling","mass","trachea","midline"],w:[18,6]},
+{s:7,r:"neck",t:"Push on shoulders for resistance",a:"resistance|push (down )?on (your )?shoulders",k:["push","shoulders?","resist|shrug"],w:[8,8]},
+{s:7,r:"neck",t:"“Shoulder shrug is symmetrical, with strength 5/5 bilaterally, Cranial nerve 11-spinal accessory is intact”",a:"spinal accessory|accessory|cranial nerve 11|nerve 11|shrug is",k:["shrug",SYM,FIVE,BIL,"cranial nerve 11|nerve 11|cn 11","intact"],w:[16,10]},
+// 8 Neck ROM
+{s:8,r:"neck",t:"ROM",a:"range of motion|\\brom\\b",k:["range of motion|\\brom\\b"],w:[2,2],g:1,n:"full|active|without|ankles|hips|knees|lumbar|cervical|elbows|strength"},
+rom(8,"neck","Chin towards chest “Flexion”","chin|chest","flexion"),
+rom(8,"neck","Look up “Extension”","look up|up\\b|ceiling","extension"),
+rom(8,"neck","Ear towards shoulders “Lateral flexion”","ears?|shoulders?","lateralflexion"),
+rom(8,"neck","Look over each shoulder “Rotation”","over (each|your|the|one)|shoulders?|turn","rotation"),
+full(8,"neck","“Full active range of motion of the cervical spine without pain or limitation.”","cervical","cervical",1),
+// 9 Thorax & lungs
+{s:9,r:"chest",t:"Have them sit up straight on edge of table to inspect Thorax and RR.",a:"edge of (the )?(table|bed)|sit up straight",k:["sit","straight|edge","thorax|respirat|rr\\b|breathing"],w:[8,14],ps:"sit",p:"Okay."},
+{s:9,r:"chest",t:"“Thorax is symmetrical with a 1:2 AP ratio. Respirations are regular and unlabored at 16 breaths per minute, without accessory muscle use. Skin is intact and free of lesions, swelling or redness and color is consistent with complexion”",a:"thorax|ap ratio|accessory muscle|unlabored",k:["thorax",SYM,"1 to 2|1 2\\b","ap|anteroposterior|anterior posterior","respirations?","regular","unlabored|un labored","16","accessory muscle","skin","intact","lesion","swelling|redness","complexion"],w:[6,60]},
+{s:9,r:"lungs",t:"Start at clavicle and go from one side to the other. Ask them to take a deep breathe in and out every time they feel the stethoscope.",a:"clavicle|collar ?bone",k:["clavicle|collar ?bone","side to (the )?(side|other)|one side|other side|across","deep breath","stethoscope"],w:[6,28],p:"(breathes in… and out)"},
+{s:9,r:"lungs",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear” ",a:"breath sounds",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
+{s:9,r:"back",t:"Move to back. Repeat.",a:"mov\\w* (on )?to (the |your )?back|posterior|listen\\w* to (your |the )?back|(go|going|switch)\\w* to (the |your )?back",k:["back|posterior"],w:[2,2]},
+{s:9,r:"back",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear”",a:"breath sounds",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
+{s:9,r:"chest",t:"Hands under ribs.",a:"ribs",k:["hands?","ribs"],w:[8,6]},
+{s:9,r:"chest",t:"“Chest expansion is symmetrical bilaterally”",a:"expansion",k:["chest","expansion",SYM,BIL],w:[4,8]},
+{s:9,r:"back",t:"CVA!!!! Check kidneys",a:"cva|costovertebral|kidney|flank",k:["cva|costovertebral","kidney"],w:[10,10],p:"No, that doesn't hurt."},
+// 10 Cardiac
+{s:10,r:"neck",t:"Position at a 45-degree angle",a:"\\b45\\b|fowler",k:["45|fowler","degree|angle|fowler"],w:[6,6],ps:"45",p:"Okay."},
+{s:10,r:"neck",t:"“No visible JVD”",a:"jvd|jugular",k:["visible","jvd|jugular"],w:[5,6]},
+{s:10,r:"neck",t:"Check carotid pulses one at a time. “Grade 2  equal bilaterally” ",a:"carotid",k:["carotid","(1|one) (side )?at a time","grade 2|2 plus|plus 2","equal",BIL],w:[6,16]},
+{s:10,r:"heart",t:"Inspect chest. “No visible pulsations, lifts, or heaves.”",a:"pulsations?|lifts",k:["inspect|look|visible","chest|visible","pulsations?","lifts?","heaves?"],w:[10,10]},
+{s:10,r:"heart",t:"Palpate “Aortic area, 2nd intercostal, right sternal border”",a:"aortic",k:["palpat","aortic","2nd intercostal","right sternal border|right sternal"],w:[10,9]},
+{s:10,r:"heart",t:"“Pulmonic area, 2nd intercostal, left sternal border”",a:"pulmonic",k:["pulmonic","2nd intercostal","left sternal border|left sternal"],w:[2,9]},
+{s:10,r:"heart",t:"“Tricuspid area, 4th intercostal space, left sternal border”",a:"tricuspid",k:["tricuspid","4th intercostal","left sternal border|left sternal"],w:[2,10]},
+{s:10,r:"heart",t:"“Mitral area, 4th intercostal space left midclavicular line”",a:"mitral",k:["mitral","4th intercostal","midclavicular"],w:[2,10]},
+{s:10,r:"heart",t:"“Here I am at the Point of Maximal impulse at the fifth intercostal space, left midclavicular line”",a:"point of maxim",k:["point of maxim\\w* impulse","5th intercostal","midclavicular"],w:[6,12]},
+{s:10,r:"heart",t:"“No heaves or thrills palpated. PMI is palpable at the 5th intercostal space, left midclavicular line”",a:"thrills?",k:["heaves","thrills?","pmi|point of maxim","palpable|palpated","5th intercostal","midclavicular"],w:[6,20]},
+{s:10,r:"heart",t:"Auscultate same areas with both diaphragm and bell “Heart rate is 72 BPM with a regular rhythm. S1 and S2 are present at the expected locations, with no murmurs or extra heart sounds.”",a:"heart rate|murmurs?|s1|diaphragm",k:["auscultat|listen","diaphragm","bell","heart rate","72","bpm|beats per minute","regular rhythm","s1","s2","expected locations?|expected","murmurs?","extra (heart )?sounds"],w:[16,40]},
+// 11 Upper extremities
+{s:11,r:"arms",t:"Inspect arms “Upper extremities are symmetrical, free of edema, lesions, or bruising. Skin is warm and dry. Intact.”",a:"upper extremities (are|is)|upper extremity is|arms",k:["upper extremit",SYM,"edema","lesion","bruis","warm","dry","intact"],w:[4,26],n:"strength"},
+{s:11,r:"arms",t:"Brachial and radial pulses on each arm",a:"brachial",k:["brachial","radial"],w:[4,10],g:1},
+{s:11,r:"arms",t:"“Brachial pulses grade 2 and equal bilaterally” “Radial pulses are grade 2 and equal bilaterally”",a:"brachial pulses?",k:["brachial","radial",G2,"equal",BIL],w:[3,20]},
+{s:11,r:"hands",t:"Check capillary refill “Capillary refill is less than 2 seconds and equal bilaterally. Nails are absent of clubbing”",a:"capillary refill",k:["capillary refill","less than 2|under 2","seconds?","equal",BIL,"nails","clubbing"],w:[4,15],g:1,n:"toes?|lower limbs|hair|varicos"},
+// 12 Lower extremities
+{s:12,r:"legs",t:"Move onto legs. Check for pitting edema. Take Tibial and Pedal pulses. Capillary refill on toes.",a:"pitting edema|pitting|toes",k:["legs","pitting edema|pitting","tibial","pedal|petal|paddle","capillary refill","toes"],w:[16,22],n:"no pitting|lower limbs are"},
+{s:12,r:"legs",t:"“Tibial pulses are grade 2 and equal bilaterally.” “Pedal pulses are grade 2 and equal bilaterally” ",a:"tibial pulses?|pedal pulses?|petal pulses?",k:["tibial","pedal|petal|paddle",G2,"equal",BIL],w:[4,20]},
+{s:12,r:"legs",t:"“Lower limbs are symmetrical. No pitting edema. Hair is evenly distributed. No visible varicosities. Capillary refill is less than 2 seconds bilaterally”",a:"lower limbs|varicos|evenly distributed",k:["lower limbs|lower extremities are",SYM,"no pitting|pitting","hair","evenly distributed|distributed","varicos","capillary refill","less than 2|under 2",BIL],w:[8,36]},
+{s:12,r:"legs",t:"Do sharp dull test on both legs. (Thigh, calf, foot)",a:"sharp (or|and) dull|sharp dull",k:["sharp","dull","legs?|thigh|calf|foot"],w:[10,14],p:"Sharp… dull… sharp."},
+{s:12,r:"legs",t:"“Sharp and dull sensation is intact and equal bilaterally”",a:"sensation",k:["sharp","dull","sensation","intact","equal",BIL],w:[6,8]},
+// 13 Ankles
+{s:13,r:"feet",t:"Now ROM and strength.",a:"(range of motion|rom) (and|in) strength",k:["range of motion|rom","strength"],w:[2,4],g:1},
+{s:13,r:"feet",t:"Toes toward head “Dorsiflexion”",a:"dorsiflexion",k:["toes|head|up","dorsiflexion"],w:[7,7]},
+{s:13,r:"feet",t:"Toes down “Plantar flexion”",a:"plantarflexion",k:["toes|down","plantarflexion"],w:[7,7]},
+{s:13,r:"feet",t:"Soles inward “Inversion”",a:"inversion",k:["soles?|inward|in\\b","inversion"],w:[7,7]},
+{s:13,r:"feet",t:"Soles outward “Eversion”",a:"eversion",k:["soles?|outward|out\\b","eversion"],w:[7,7]},
+full(13,"feet","“Full active range of motion of the ankles bilaterally, without pain or limitation”","ankles?","ankles?"),
+{s:13,r:"feet",t:"Push on soles of feet and tell them to push down. Push on top of feet and have them push up.",a:"top of (your |the )?feet|soles of",k:["soles?|bottom of (your )?feet","push down","top of (your |the )?feet","push up"],w:[12,14]},
+{s:13,r:"feet",t:"“Foot strength is 5/5 and equal bilaterally”",a:"foot strength|feet strength",k:["foot strength|feet strength",FIVE,"equal",BIL],w:[2,10]},
+// 14 Abdomen
+{s:14,r:"abdomen",t:"Position supine.",a:"supine|lie (down|back|flat)|lay (down|back|flat)",k:["supine|lie|lay"],w:[3,3],ps:"supine",p:"Okay."},
+{s:14,r:"abdomen",t:"Inspect. “Skin is intact and free of lesions and bruising. Color is consistent with complexion”",a:"skin is intact",k:["inspect","skin","intact","lesion","bruis","complexion"],w:[6,16],g:1},
+{s:14,r:"abdomen",t:"“Abdomen is rounded, symmetrical, and non-distended. Skin color is consistent with complexion, intact and free of lesions, bruising and scars. Umbilicus is midline.”",a:"rounded|umbilicus|non ?distended",k:["abdomen","rounded",SYM,"non ?distended|not distended","complexion","intact","lesion","bruis","scars?","umbilicus","midline"],w:[6,38]},
+{s:14,r:"abdomen",t:"Auscultate RLQ, RUQ, LUQ, LLQ. ",a:"rlq|right lower quadrant",k:["auscultat|listen","rlq|right lower quadrant","ruq|right upper quadrant","luq|left upper quadrant","llq|left lower quadrant"],w:[8,16]},
+{s:14,r:"abdomen",t:"“Normoactive bowel sounds are present in all four quadrants”",a:"bowel sounds",k:["normoactive|normo active|normal active|normally active","bowel sounds","present","4 quadrants|all quadrants"],w:[5,8]},
+{s:14,r:"abdomen",t:"Percuss all four quadrants.",a:"percuss",k:["percuss","quadrants"],w:[3,6]},
+{s:14,r:"abdomen",t:"“Abdomen is predominantly tympanic”",a:"tympan",k:["abdomen","predominantly","tympan"],w:[5,3]},
+{s:14,r:"abdomen",t:"Tell them you are about to press down on their abdomen, first lightly and then harder, and to let you know if there is any tenderness. Palpate all four lightly and then deeper. ",a:"press|lightly",k:["press","lightly","harder|deeper|deep","tender|hurt|pain","palpat"],w:[10,28],n:"soft and",p:"Okay… no, that doesn't hurt."},
+{s:14,r:"abdomen",t:"“Abdomen is soft and nontender, without masses or guarding. If tenderness was reported, I would ask whether it was more tender on the way out”",a:"guarding|soft and",k:["soft","non ?tender|not tender","mass","guarding","tenderness|reported","way out"],w:[8,30]},
+// 15 Shoulders
+{s:15,r:"arms",t:"Sit them up for ROM and strength tests.",a:"sit (you |them )?(back )?up|sit up",k:["sit","range of motion|rom|strength"],w:[3,10],ps:"sit",p:"Okay."},
+rom(15,"arms","Arms up and forward “Flexion”","arms? up|forward|up and","flexion"),
+rom(15,"arms","Arms backward “Extension”","backward|arms? back","extension"),
+rom(15,"arms","Arms out to the sides and up “Abduction”","sides?|out","abduction"),
+rom(15,"arms","Arms back down “Adduction”","down","adduction"),
+rom(15,"arms","Rotate inward (X) “Internal rotation”","inward|rotate in|\\bx\\b","internalrotation"),
+rom(15,"arms","Rotate outward (handcuffs) “External rotation”","outward|handcuff","externalrotation"),
+rom(15,"arms","Make circles “Circumduction”","circles?","circumduction"),
+// 16 Elbows
+rom(16,"arms","Bend in “Flexion”","bend in|bend (your )?elbows?|elbows?","flexion"),
+rom(16,"arms","Straighten “Extension”","straighten","extension"),
+// 17 Forearms
+rom(17,"arms","Palms up “Supination”","palms? up|up\\b","supination"),
+rom(17,"arms","Palms down “Pronation”","palms? down|down\\b","pronation"),
+// 18 Wrists
+rom(18,"hands","Bend down “Flexion”","bend down|down\\b|wrists?","flexion"),
+rom(18,"hands","Bend up “Extension”","bend up|up\\b|wrists?","extension"),
+rom(18,"hands","Inward “Radial deviation”","inward|in\\b","radialdeviation"),
+rom(18,"hands","Outward “Ulnar deviation”","outward|out\\b","ulnardeviation"),
+{s:18,r:"arms",t:"“Full active range of motion, elbows and wrists, bilaterally, without pain or limitation”",a:"elbows and wrists|elbows|wrists",k:["full","active","range of motion|motion","elbows","wrists",BIL],w:[8,14]},
+// 19 Strength & coordination
+{s:19,r:"hands",t:"Have them squeeze fingers “Grip strength is 5/5 and equal bilaterally”",a:"grip|squeeze",k:["squeeze","fingers?","grip strength|grip",FIVE,"equal",BIL],w:[8,14]},
+{s:19,r:"arms",t:"Elbows bent, have them push fists on my hands. Pull on their forearm towards me.",a:"fists?|pull on",k:["elbows? bent|bend (your )?elbows","push","fists?","pull","forearm"],w:[12,16]},
+{s:19,r:"arms",t:"“Upper extremity strength is 5/5 and equal bilaterally”",a:"upper extremit(y|ies) strength",k:["upper extremit(y|ies) strength",FIVE,"equal",BIL],w:[2,10]},
+{s:19,r:"legs",t:"Push on thighs and have them push up. Push on shins and have them push forward. Hands on calves and have them push back.",a:"shins?|thighs",k:["thighs?","push up","shins?","push forward|forward","calves|calf","push back"],w:[10,26]},
+{s:19,r:"legs",t:"“Lower extremity strength is 5/5 and equal bilaterally.”",a:"lower extremit(y|ies) strength",k:["lower extremit(y|ies) strength",FIVE,"equal",BIL],w:[2,10]},
+{s:19,r:"hands",t:"Rapid alternating movements with hands",a:"rapid alternating|alternating",k:["rapid alternating|alternating","hands?"],w:[4,6],n:"smooth"},
+{s:19,r:"hands",t:"“Rapid alternating movements are smooth and coordinated bilaterally”",a:"smooth|coordinated",k:["rapid alternating","smooth","coordinated",BIL],w:[6,6]},
+// 20 Hips
+{s:20,r:"legs",t:"Have them stand up",a:"stand up|stand",k:["stand"],w:[2,2],ps:"stand",p:"Okay."},
+rom(20,"legs","Lift knee forward “Flexion”","lift|knee","flexion"),
+rom(20,"legs","Move leg back “Extension”","legs? back|back\\b","extension"),
+rom(20,"legs","Move leg out to side “Abduction”","sides?|out\\b","abduction"),
+rom(20,"legs","Bring leg toward midline “Adduction”","midline|in\\b","adduction"),
+rom(20,"legs","Rotate thigh in “Internal rotation”","thigh|in\\b|inward","internalrotation"),
+rom(20,"legs","Rotate thigh outward “External rotation”","thigh|outward|out\\b","externalrotation"),
+full(20,"legs","“Full active range of motion of the hips bilaterally without pain or limitation”","hips","hips"),
+// 21 Knees
+rom(21,"legs","Heel towards bum “Flexion”","heel|bum|butt","flexion"),
+rom(21,"legs","Straighten leg “Extension”","straighten|leg","extension"),
+full(21,"legs","“Full active range of motion of the knees bilaterally without pain or limitation”","knees","knees"),
+// 22 Spine
+{s:22,r:"back",t:"Look at spine. “Spine is midline with expected curvature. Shoulders are level bilaterally”",a:"curvature|spine is",k:["spine","midline","expected curvature|curvature","shoulders","level",BIL],w:[8,14]},
+rom(22,"back","Bend forward “Flexion”","bend forward|forward","flexion"),
+rom(22,"back","Bend back “Extension”","bend back|back\\b","extension"),
+rom(22,"back","Bend to each side “Lateral flexion”","each side|side","lateralflexion"),
+rom(22,"back","Turn upper body to each side “Rotation”","turn|upper body|twist","rotation"),
+full(22,"back","“Full active range of motion of the lumbar spine without pain or limitation”","lumbar","lumbar",1),
+// 23 Gait, balance, closing
+{s:23,r:"legs",t:"Have them walk to the wall",a:"walk",k:["walk","wall"],w:[3,6],p:"Okay."},
+{s:23,r:"legs",t:"“Gait is steady and mobility is independent”",a:"gait|mobility",k:["gait","steady","mobility","independent"],w:[4,8]},
+{s:23,r:"body",t:"Do Romberg while holding arms out  “Romberg is negative/positive. Patient maintains balance with minimal sway”",a:"romberg|rhomberg|romburg|rumberg",k:["romberg|rhomberg|romburg|rumberg","arms out|arms? (straight )?out|hold\\w* (your )?arms","negative|positive","balance","sway"],w:[10,22],p:"(closes eyes, arms out, steady)"},
+{s:23,r:"body",t:"Sit them back down. Thank you, goodbye. Wash hands.",a:"goodbye|good bye|bye\\b",k:["sit (back )?down|have a seat|back down","thank you","goodbye|good bye|bye\\b","wash|hygiene|sanitiz"],w:[14,10],ps:"sit",p:"Thank you! Bye."},
+];
+
+// Grading engine: normalizes speech text and scores each checklist item.
+const NUMW={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+const TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+const ORD={first:"1st",second:"2nd",third:"3rd",fourth:"4th",fifth:"5th",sixth:"6th",seventh:"7th",eighth:"8th",ninth:"9th",tenth:"10th"};
+const JOIN=[[/\blateral (flexion|flection)/g,"lateralflexion"],[/\bplantar ?(flexion|flection)/g,"plantarflexion"],[/\bdorsi ?(flexion|flection)/g,"dorsiflexion"],
+[/\binternal rotation/g,"internalrotation"],[/\bexternal rotation/g,"externalrotation"],[/\bradial deviation/g,"radialdeviation"],[/\bulnar deviation/g,"ulnardeviation"],
+[/\blight tight dynamite/g,"lighttightdynamite"],[/\bflection\b/g,"flexion"],[/\binter ?costal\b/g,"intercostal"],[/\bmid ?clavicular\b/g,"midclavicular"],
+[/\bs ([12])\b/g,"s$1"],[/\ba p\b/g,"ap"],[/\bp m i\b/g,"pmi"],[/\bj v d\b/g,"jvd"],[/\bc v a\b/g,"cva"],[/\br o m\b/g,"rom"],[/\bd o b\b/g,"dob"],[/\bb p m\b/g,"bpm"],
+[/\b([rl]) ([lu]) q\b/g,"$1$2q"],[/\bcranial nerves\b/g,"cranial nerve"],[/\bdistention\b/g,"distension"],[/\bout of\b/g,"out of"]];
+function norm(raw){
+  let s=" "+String(raw).toLowerCase().replace(/[’‘`]/g,"'")+" ";
+  s=s.replace(/(\d)\s*\/\s*(\d)/g,"$1 out of $2").replace(/(\d)\s*:\s*(\d)/g,"$1 to $2").replace(/\+/g," plus ").replace(/(\d)\s*mm\b/g,"$1 mm");
+  s=s.replace(/[^a-z0-9' ]+/g," ").replace(/'/g,"");
+  let w=s.split(/\s+/).filter(Boolean),o=[];
+  for(let i=0;i<w.length;i++){
+    const x=w[i];
+    if(TENS[x]!=null){let v=TENS[x];if(NUMW[w[i+1]]!=null&&NUMW[w[i+1]]<10&&NUMW[w[i+1]]>0){v+=NUMW[w[i+1]];i++}o.push(String(v));continue}
+    if(NUMW[x]!=null){o.push(String(NUMW[x]));continue}
+    if(ORD[x]){o.push(ORD[x]);continue}
+    o.push(x.replace(/^(\d+)(st|nd|rd|th)$/,(m,a,b)=>a+b));
+  }
+  s=o.join(" ").replace(/\b(\d+) (st|nd|rd|th)\b/g,"$1$2");
+  for(const [r,v] of JOIN)s=s.replace(r,v);
+  return s.replace(/\s+/g," ").trim();
+}
+const RX={};function rx(p,g){const k=(g?"g":"")+p;return RX[k]||(RX[k]=new RegExp("\\b(?:"+p+")",g?"g":""))}
+function prep(items){
+  const fam={};items.forEach((it,i)=>{it.i=i;it.w=it.w||[10,30];(fam[it.a]=fam[it.a]||[]).push(i)});
+  items.forEach(it=>{it.fam=fam[it.a].length>1?fam[it.a]:null;it.pts=it.k.length});
+  return items;
+}
+function grade(items,text){
+  const s=norm(text),tok=s?s.split(" "):[];
+  const starts=[];let c=0;for(const t of tok){starts.push(c);c+=t.length+1}
+  const tokAt=ci=>{let lo=0,hi=starts.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(starts[m]<=ci)lo=m;else hi=m-1}return lo};
+  const occ={};const anchors=a=>{if(occ[a])return occ[a];const r=rx(a,true),out=[];r.lastIndex=0;let m;while((m=r.exec(s))){out.push(tokAt(m.index));if(m[0].length===0)r.lastIndex++}return occ[a]=out};
+  const win=(it,p)=>tok.slice(Math.max(0,p-it.w[0]),p+it.w[1]+1).join(" ");
+  const evalAt=(it,p)=>{const ws=win(it,p);if(it.n&&rx(it.n).test(ws))return null;return it.k.map(g=>rx(g).test(ws))};
+  const res=items.map(()=>({hits:null,score:0,pos:-1}));
+  const better=(i,h,p)=>{const sc=h.filter(Boolean).length;if(sc>res[i].score){res[i]={hits:h,score:sc,pos:p}}};
+  // pass 1: distinctive anchors
+  items.forEach(it=>{if(it.fam||it.g)return;for(const p of anchors(it.a)){const h=evalAt(it,p);if(h)better(it.i,h,p)}});
+  const tl=res.map((r,i)=>[r.pos,items[i].s]).filter(x=>x[0]>=0&&res[0]!==undefined).sort((a,b)=>a[0]-b[0]);
+  const secAt=p=>{let s=null;for(const [q,sec] of tl){if(q<=p)s=sec;else{if(s===null)s=sec;break}}return s};
+  const near=(it,p)=>{const S=secAt(p);return S===null||Math.abs(S-it.s)<=1};
+  // pass 2: section-gated generic items
+  items.forEach(it=>{if(!it.g||it.fam)return;for(const p of anchors(it.a)){if(!near(it,p))continue;const h=evalAt(it,p);if(h)better(it.i,h,p)}});
+  // pass 3: families (same anchor, e.g. "flexion"): each occurrence goes to one member
+  const done={};
+  items.forEach(it=>{if(!it.fam||done[it.a])return;done[it.a]=1;const claimed=new Set();
+    for(const p of anchors(it.a)){
+      const S=secAt(p);let best=null;
+      for(const j of it.fam){const m=items[j];const dS=S===null?0:Math.abs(S-m.s);if(dS>2)continue;const h=evalAt(m,p);if(!h)continue;if(dS==2&&!h.every(Boolean))continue;
+        const sc=h.filter(Boolean).length,key=(claimed.has(j)?0:1000)+sc*10-(S===null?0:Math.abs(S-m.s))-j*0.001;
+        if(!best||key>best.key)best={j,h,key}}
+      if(best){claimed.add(best.j);better(best.j,best.h,p)}
+    }});
+  let got=0,tot=0;items.forEach((it,i)=>{tot+=it.pts;got+=res[i].score});
+  return {res,got,tot};
+}
+
+prep(ITEMS);
+const ANIMS=[["Ask to close eyes","eyesClosed"],["“I’m going to push up on your jaw","jaw"],["Ask to puff cheeks","face"],["Ask them to look at finger","accom"],["Do six cardinal","cardinal"],["Look at nose","breathe"],["Have them pull down lower lip","lip"],["Tell them to open mouth","ahh"],["Ask them to stick out tongue","tongue"],["Push on shoulders","shrug"],["Chin towards chest","neckFlex"],["Look up “Extension”","neckExt"],["Ear towards shoulders","neckLat"],["Look over each shoulder","neckRot"],["Start at clavicle","deepBreath"],["Move to back","deepBreath"],["Toes toward head","dorsi"],["Toes down","plantar"],["Soles inward","inv"],["Soles outward","ev"],["Push on soles","soles"],["Arms up and forward","shFlex"],["Arms backward","shExt"],["Arms out to the sides","shAbd"],["Arms back down","shAdd"],["Rotate inward (X)","shIR"],["Rotate outward (handcuffs)","shER"],["Make circles","circ"],["Bend in","elFlex"],["Straighten “Extension”","elExt"],["Palms up","sup"],["Palms down","pron"],["Bend down","wrFlex"],["Bend up","wrExt"],["Inward “Radial","rad"],["Outward “Ulnar","uln"],["Have them squeeze","squeeze"],["Elbows bent","fists"],["Push on thighs","legPush"],["Rapid alternating movements with","rapid"],["Lift knee forward","hipFlex"],["Move leg back","hipExt"],["Move leg out","hipAbd"],["Bring leg toward","hipAdd"],["Rotate thigh in","hipIR"],["Rotate thigh outward","hipER"],["Heel towards bum","kneeFlex"],["Straighten leg","kneeExt"],["Bend forward","spFlex"],["Bend back","spExt"],["Bend to each side","spLat"],["Turn upper body","spRot"],["Have them walk","walk"],["Do Romberg","romberg"]];
+ITEMS.forEach(it=>{if(it.t==="Introduce self")it.p="Hi, nice to meet you."});
+const CRIT=["Hand hygiene","Ask for name and DOB","Maintain privacy","“Patient is alert","“Thorax is symmetrical","“Breath sounds","Check carotid","Do Romberg"];
+ITEMS.forEach(it=>{if(CRIT.some(c=>it.t.startsWith(c)))it.crit=1});const NCRIT=ITEMS.filter(it=>it.crit).length;
+const critMissed=()=>ITEMS.filter((it,i)=>it.crit&&last&&last.res[i].score===0);
+const HEART='<span class="crit" title="Critical safety step">♥</span>';
+ANIMS.forEach(([p,k])=>{const m=ITEMS.filter(it=>it.t.startsWith(p));if(m.length!==1)console.error("ANIM map",p,m.length);m.forEach(it=>it.an=k)});
+const $=id=>document.getElementById(id);
+// iPhone Safari can drop a click when the screen is updating; act on the finger lifting instead
+function tapBind(el,fn){if(!el)return;let t0=0,sx=0,sy=0;el.addEventListener("touchstart",e=>{t0=Date.now();const p=e.changedTouches[0];sx=p.clientX;sy=p.clientY},{passive:true});
+  el.addEventListener("touchend",e=>{const p=e.changedTouches[0],r=el.getBoundingClientRect();if(Date.now()-t0>1500||Math.abs(p.clientX-sx)>12||Math.abs(p.clientY-sy)>12)return;if(p.clientX<r.left-8||p.clientX>r.right+8||p.clientY<r.top-8||p.clientY>r.bottom+8)return;e.preventDefault();fn(e)},{passive:false});
+  el.addEventListener("click",fn)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const UNJOIN={lateralflexion:"lateral flexion",plantarflexion:"plantar flexion",internalrotation:"internal rotation",externalrotation:"external rotation",radialdeviation:"radial deviation",ulnardeviation:"ulnar deviation",lighttightdynamite:"light, tight, dynamite","5 out of 5":"5/5"};
+function top1(g){let d=0;for(let i=0;i<g.length;i++){const c=g[i];if(c==='(')d++;else if(c===')')d--;else if(c==='|'&&d===0)return g.slice(0,i)}return g}
+function lbl(g){let x=top1(g);if(UNJOIN[x])return UNJOIN[x];
+  x=x.replace(/\\b/g,"").replace(/\\w\*/g,"").replace(/\(([^|)]*)\|[^)]*\)\??/g,"$1").replace(/\\d \?/g,"# ").replace(/\\d/g,"#").replace(/[()?+*\\]/g,"").replace(/\s+/g," ").trim();
+  for(const k in UNJOIN)x=x.replace(k,UNJOIN[k]);return x}
+const short=t=>{const m=t.match(/“([^”]+)/);let s=(m?m[1]:t).trim();return s.length>58?s.slice(0,56)+"…":s};
+
+/* ---------- state ---------- */
+let paused=false,accum=0,segStart=0;
+let running=false,finished=false,t0=0,elapsed=0,timer=null,last=null,overrides=new Set(),seen=new Set(),replied=new Set(),posed=new Set(),mode="test";
+let partialTxt="";const pend=new Map(),animated=new Set();
+const talk=$("talk");
+
+/* ---------- 3D patient ---------- */
+const P={ok:false};
+(function build3D(){
+  const T=window.THREE;const cv=$("cv");
+  if(!T){$("nogl").style.display="grid";return}
+  let R;try{R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){$("nogl").style.display="grid";return}
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.05,50);
+  scene.add(new T.HemisphereLight(0xffffff,0x8899aa,1.1));
+  const dl=new T.DirectionalLight(0xffffff,1.5);dl.position.set(1.5,3,2.5);scene.add(dl);
+  const fl=new T.DirectionalLight(0xbfd6ff,.5);fl.position.set(-2,1.5,-1);scene.add(fl);
+  const skinC=new T.Color("#d9b39b");
+  const regions={};const mat=r=>{const m=new T.MeshStandardMaterial({color:skinC,roughness:.65,metalness:0});m.emissive=new T.Color(0);(regions[r]=regions[r]||[]).push(m);return m};
+  const mesh=(g,m,p,s)=>{const o=new T.Mesh(g,m);if(p)o.position.set(...p);if(s)o.scale.set(...s);return o};
+  const world=new T.Group();scene.add(world);
+  // room: floor, table
+  const floor=mesh(new T.CircleGeometry(2.4,48),new T.MeshStandardMaterial({color:"#c9d5e2",roughness:1}));floor.rotation.x=-Math.PI/2;world.add(floor);
+  const tbl=new T.Group();world.add(tbl);
+  tbl.add(mesh(new T.BoxGeometry(.7,.12,2.05),new T.MeshStandardMaterial({color:"#2d6cb5",roughness:.5}),[0,.69,0]));
+  tbl.add(mesh(new T.BoxGeometry(.5,.012,2.0),new T.MeshStandardMaterial({color:"#f7f9fb",roughness:.9}),[0,.756,0]));
+  tbl.add(mesh(new T.BoxGeometry(.55,.62,1.6),new T.MeshStandardMaterial({color:"#9fb2c6",roughness:.7}),[0,.32,0]));
+  // body
+  const root=new T.Group();world.add(root);
+  const C=(r,l)=>new T.CapsuleGeometry(r,l,6,14),S=r=>new T.SphereGeometry(r,24,18);
+  root.add(mesh(S(.16),mat("abdomen"),[0,.02,0],[1.05,.7,.8]));
+  const torso=new T.Group();root.add(torso);
+  torso.add(mesh(S(.15),mat("abdomen"),[0,.17,.005],[1,1.1,.78]));
+  const chest=mesh(C(.155,.17),mat("chest"),[0,.42,0],[1.05,1,.72]);torso.add(chest);
+  torso.add(mesh(new T.BoxGeometry(.26,.42,.02),mat("back"),[0,.33,-.1]));
+  const heart=mesh(S(.035),new T.MeshStandardMaterial({color:"#c0392b",emissive:new T.Color("#000"),transparent:true,opacity:0}),[.055,.43,.115]);torso.add(heart);
+  const neckP=new T.Group();neckP.position.set(0,.6,0);torso.add(neckP);
+  neckP.add(mesh(new T.CylinderGeometry(.052,.058,.12,16),mat("neck"),[0,.02,0]));
+  const head=new T.Group();head.position.set(0,.19,0);neckP.add(head);
+  head.add(mesh(S(.11),mat("head"),[0,0,0],[.95,1.15,1.05]));
+  const eyeM=mat("eyes");eyeM.color=new T.Color("#ffffff");const irisM=new T.MeshStandardMaterial({color:"#3b2a20"}),darkM=new T.MeshStandardMaterial({color:"#2a1d18",roughness:.9});
+  const eyes=[],irises=[],cheeks=[],brows=[];
+  for(const x of[-.04,.04]){const e=mesh(S(.017),eyeM,[x,.022,.098]);head.add(e);eyes.push(e);const ir=mesh(S(.008),irisM,[x,.022,.113]);head.add(ir);irises.push(ir);
+    head.add(mesh(S(.016),mat("ears"),[x*3.05,0,.005],[.5,1.4,.9]));
+    const ck=mesh(S(.032),mat("head"),[x*1.5,-.04,.07]);ck.scale.setScalar(.01);head.add(ck);cheeks.push(ck);
+    const bw=mesh(new T.BoxGeometry(.034,.007,.01),darkM,[x,.05,.108]);head.add(bw);brows.push(bw)}
+  const nose=mesh(new T.ConeGeometry(.018,.045,12),mat("nose"),[0,-.012,.118]);nose.rotation.x=Math.PI/2.2;head.add(nose);
+  const mouth=mesh(C(.009,.04),mat("mouth"),[0,-.062,.1]);mouth.rotation.z=Math.PI/2;mouth.material.color=new T.Color("#b56b62");head.add(mouth);
+  const mIn=mesh(S(.02),darkM,[0,-.062,.098],[1.2,.05,.4]);head.add(mIn);
+  const tongue=mesh(C(.013,.025),new T.MeshStandardMaterial({color:"#d9707a"}),[0,-.066,.085]);tongue.rotation.x=Math.PI/2;tongue.visible=false;head.add(tongue);
+  head.add(mesh(S(.115),new T.MeshStandardMaterial({color:"#3a2a22",roughness:.9}),[0,.045,-.02],[1,1.08,1.07]));
+  const arms=[];
+  for(const sd of[-1,1]){const sh=new T.Group();sh.position.set(sd*.205,.53,0);torso.add(sh);
+    sh.add(mesh(C(.045,.22),mat("arms"),[0,-.15,0]));
+    const el=new T.Group();el.position.y=-.3;sh.add(el);el.add(mesh(C(.039,.2),mat("arms"),[0,-.13,0]));
+    const wr=new T.Group();wr.position.y=-.255;el.add(wr);const hand=new T.Group();wr.add(hand);
+    hand.add(mesh(S(.045),mat("hands"),[0,-.035,0],[.8,1.25,.55]));hand.add(mesh(S(.03),new T.MeshStandardMaterial({color:"#e9c8b4"}),[0,-.035,.016],[.9,1.2,.25]));
+    arms.push({sd,sh,el,wr,hand})}
+  const legs=[];
+  for(const sd of[-1,1]){const hp=new T.Group();hp.position.set(sd*.09,-.03,0);root.add(hp);
+    hp.add(mesh(C(.068,.3),mat("legs"),[0,-.21,0]));
+    const kn=new T.Group();kn.position.y=-.44;hp.add(kn);kn.add(mesh(C(.052,.3),mat("legs"),[0,-.2,0]));
+    const an=new T.Group();an.position.y=-.41;kn.add(an);an.add(mesh(new T.BoxGeometry(.085,.055,.21),mat("feet"),[0,-.02,.055]));legs.push({sd,hp,kn,an})}
+  const POSES={sit:{pos:[0,.86,.82],tor:0,hip:-Math.PI/2,knee:Math.PI/2,el:-.15,tgt:[0,1.0,.75],lbl:"Sitting on table"},
+    "45":{pos:[0,.86,.15],tor:-Math.PI/4,hip:-Math.PI/2,knee:0,el:-.15,tgt:[0,1.0,.2],lbl:"Reclined 45°"},
+    supine:{pos:[0,.86,.18],tor:-Math.PI/2,hip:-Math.PI/2,knee:0,el:0,tgt:[0,.9,.0],lbl:"Supine"},
+    stand:{pos:[0,.93,1.4],tor:0,hip:0,knee:0,el:-.1,tgt:[0,1.0,1.4],lbl:"Standing"}};
+  let goalP=POSES.sit;const cur={pos:[...goalP.pos],tgt:[...goalP.tgt]};
+  const KEYS="tor torY torZ neX neY neZ shX shY shZ shUp elX wrY haX haZ sq hXL hXR hYL hYR hZL hZR kL kR aX aZ mo sm ch br to tx ec ix iy cv bre wz".split(" ");
+  const J={};KEYS.forEach(k=>J[k]=0);
+  const base=()=>{const g={};KEYS.forEach(k=>g[k]=0);g.tor=goalP.tor;g.hXL=g.hXR=goalP.hip;g.kL=g.kR=goalP.knee;g.shZ=.12;g.elX=goalP.el;return g};
+  Object.assign(J,base());
+  const sw=(t,f)=>Math.sin(t*(f||2));
+  const A={
+    eyesClosed:{d:4,z:1,f:(t,g)=>{g.ec=1}},
+    jaw:{d:2.5,z:1,f:(t,g)=>{g.mo=.6}},
+    face:{d:5.4,z:1,f:(t,g)=>{if(t<1.8)g.ch=1;else if(t<3.6)g.sm=1;else g.br=1}},
+    accom:{d:3.5,z:1,f:(t,g)=>{g.cv=Math.min(1,t/1.5)}},
+    cardinal:{d:5.6,z:1,f:(t,g)=>{const P6=[[-1,0],[-1,1],[-1,-1],[1,0],[1,1],[1,-1],[0,0]];const p=P6[Math.min(6,Math.floor(t/.8))];g.ix=p[0];g.iy=p[1]}},
+    breathe:{d:4,f:(t,g)=>{g.bre=1}},
+    lip:{d:2.5,z:1,f:(t,g)=>{g.mo=.35}},
+    ahh:{d:3,z:1,f:(t,g)=>{g.mo=1;g.neX=-.12}},
+    tongue:{d:4.5,z:1,f:(t,g)=>{g.mo=.55;g.to=1;g.tx=t>1?Math.sin((t-1)*3):0}},
+    shrug:{d:2.5,f:(t,g)=>{g.shUp=1}},
+    neckFlex:{d:3,f:(t,g)=>{g.neX=.65}},neckExt:{d:3,f:(t,g)=>{g.neX=-.55}},
+    neckLat:{d:4,f:(t,g)=>{g.neZ=.5*sw(t)}},neckRot:{d:4,f:(t,g)=>{g.neY=1.05*sw(t,1.8)}},
+    deepBreath:{d:6,f:(t,g)=>{g.bre=1}},
+    dorsi:{d:3,f:(t,g)=>{g.aX=-.5}},plantar:{d:3,f:(t,g)=>{g.aX=.75}},inv:{d:3,f:(t,g)=>{g.aZ=-.45}},ev:{d:3,f:(t,g)=>{g.aZ=.35}},
+    soles:{d:4,f:(t,g)=>{g.aX=t<2?.6:-.45}},
+    shFlex:{d:3,f:(t,g)=>{g.shX=-2.8}},shExt:{d:3,f:(t,g)=>{g.shX=.8}},shAbd:{d:3,f:(t,g)=>{g.shZ=2.7}},
+    shAdd:{d:3.5,f:(t,g)=>{g.shZ=t<1.2?2.7:-.15}},shIR:{d:3,f:(t,g)=>{g.elX=-1.57;g.shY=-.9}},shER:{d:3,f:(t,g)=>{g.elX=-1.57;g.shY=.9}},
+    circ:{d:4.5,f:(t,g)=>{g.shX=-1.4+1.1*Math.sin(t*3);g.shZ=.9+.7*Math.cos(t*3)}},
+    elFlex:{d:3,f:(t,g)=>{g.elX=-2.3}},elExt:{d:3,f:(t,g)=>{g.elX=t<1?-2.3:0}},
+    sup:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=t<1?Math.PI:0}},pron:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=t<1?0:Math.PI}},
+    wrFlex:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=Math.PI;g.haX=t<.6?0:-1.1}},wrExt:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=Math.PI;g.haX=t<.6?0:.9}},
+    rad:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=Math.PI;g.haZ=t<.6?0:.45}},uln:{d:3,f:(t,g)=>{g.elX=-1.57;g.wrY=Math.PI;g.haZ=t<.6?0:-.45}},
+    squeeze:{d:3,f:(t,g)=>{g.elX=-1.2;g.sq=Math.sin(t*4)>0?1:0}},
+    fists:{d:3.5,f:(t,g)=>{g.elX=-1.6;g.shX=-.35;g.sq=1}},
+    legPush:{d:4.5,f:(t,g)=>{if(t<1.5){g.hXL=g.hXR=g.hXL-.25}else if(t<3){g.kL=g.kR=g.kL-.6}else{g.kL=g.kR=g.kL+.25}}},
+    rapid:{d:3.5,f:(t,g)=>{g.elX=-1.3;g.wrY=Math.sin(t*9)>0?Math.PI:0}},
+    hipFlex:{d:3,f:(t,g)=>{g.hXR=-1.4;g.kR=1.6}},hipExt:{d:3,f:(t,g)=>{g.hXR=.5}},hipAbd:{d:3,f:(t,g)=>{g.hZR=.7}},
+    hipAdd:{d:3.5,f:(t,g)=>{g.hZR=t<1.2?.7:-.25}},hipIR:{d:3,f:(t,g)=>{g.hXR=-.6;g.kR=1.4;g.hYR=-.7}},hipER:{d:3,f:(t,g)=>{g.hXR=-.6;g.kR=1.4;g.hYR=.7}},
+    kneeFlex:{d:3,f:(t,g)=>{g.kR=2.1}},kneeExt:{d:3,f:(t,g)=>{g.kR=t<1?2.1:0}},
+    spFlex:{d:3,f:(t,g)=>{g.tor+=1.0;g.shX=.2}},spExt:{d:3,f:(t,g)=>{g.tor-=.35}},spLat:{d:4,f:(t,g)=>{g.torZ=.4*sw(t)}},spRot:{d:4,f:(t,g)=>{g.torY=.65*sw(t,1.8)}},
+    walk:{d:4.6,f:(t,g)=>{const fw=t<2.3;g.wz=fw?t/2.3:Math.max(0,(4.6-t)/2.3);const s=.45*Math.sin(t*7)*(t<4.4?1:0);g.hXL=s;g.hXR=-s;g.kL=Math.max(0,-s)*1.3;g.kR=Math.max(0,s)*1.3}},
+    romberg:{d:5,f:(t,g)=>{g.shX=-1.5;g.ec=1;g.torZ=.025*Math.sin(t*1.7)}},
+  };
+  let act=null;
+  const SLOW=1.6,actQ=[];
+  const startAct=q=>{act={a:A[q.k],t0:performance.now(),cap:q.cap};const c=$("cap");c.textContent=q.cap||"";c.classList.toggle("on",!!q.cap)};
+  P.act=(k,cap)=>{if(!A[k])return;if(!act){startAct({k,cap});return}actQ.push({k,cap});while(actQ.length>2)actQ.shift()};
+  P.stopAll=()=>{actQ.length=0;act=null;$("cap").classList.remove("on")};
+  P.pose=k=>{goalP=POSES[k]||POSES.sit;$("pose").textContent=goalP.lbl};
+  let yaw=.5,pitch=.18,dist=3.0;const hw=new T.Vector3(),zt=[...POSES.sit.tgt];let zd=3,zyaw=.5,zpitch=.18;
+  P.resetView=()=>{yaw=.5;pitch=.18;dist=3.0};
+  // region glow
+  const glow={};
+  P.setRegion=(r,frac,flash)=>{glow[r]={frac,flash:flash?1:0}};
+  P.final=map=>{for(const r in map)glow[r]={frac:map[r],flash:0,fin:1}};
+  P.clear=()=>{for(const r in glow)delete glow[r]};
+  const green=new T.Color("#1f8a5b"),red=new T.Color("#d2492f"),amber=new T.Color("#d29a2f"),white=new T.Color("#ffffff");
+  // input
+  let drag=null;
+  cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener("pointermove",e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.008;pitch=Math.max(-.2,Math.min(1.2,pitch+(e.clientY-drag.y)*.005));drag={x:e.clientX,y:e.clientY}});
+  cv.addEventListener("pointerup",()=>drag=null);cv.addEventListener("pointercancel",()=>drag=null);
+  cv.addEventListener("wheel",e=>{e.preventDefault();dist=Math.max(1.2,Math.min(4.5,dist+e.deltaY*.002))},{passive:false});
+  const resize=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  const ro=new ResizeObserver(resize);ro.observe($("stage"));
+  const lerp=(a,b,k)=>a+(b-a)*k;let tt=0;
+  (function loop(){requestAnimationFrame(loop);tt+=.016;
+    const g=base();if(act){const at=(performance.now()-act.t0)/1000/SLOW;if(at>act.a.d+.4){act=null;if(actQ.length)startAct(actQ.shift());else $("cap").classList.remove("on")}else act.a.f(Math.min(at,act.a.d),g)}
+    for(const k2 of KEYS)J[k2]=lerp(J[k2],g[k2],.075);
+    for(let i=0;i<3;i++){cur.pos[i]=lerp(cur.pos[i],goalP.pos[i],.04);cur.tgt[i]=lerp(cur.tgt[i],goalP.tgt[i],.04)}
+    root.position.set(cur.pos[0],cur.pos[1],cur.pos[2]+J.wz);
+    torso.rotation.set(J.tor,J.torY,J.torZ);torso.position.y=Math.sin(tt*1.6)*.004;
+    chest.scale.set(1.05*(1+.03*J.bre*(.5+.5*Math.sin(tt*1.5))),1,.72*(1+.09*J.bre*(.5+.5*Math.sin(tt*1.5))));
+    neckP.rotation.set(J.neX,J.neY,J.neZ);
+    for(const a of arms){const sd=a.sd;a.sh.position.y=.53+.045*J.shUp;a.sh.rotation.set(J.shX,sd*J.shY,sd*J.shZ);a.el.rotation.x=J.elX;a.wr.rotation.y=J.wrY;a.hand.rotation.set(J.haX,0,sd*J.haZ);a.hand.scale.setScalar(1-.18*J.sq)}
+    for(const l of legs){const L=l.sd<0;l.hp.rotation.set(L?J.hXL:J.hXR,l.sd*(L?J.hYL:J.hYR),l.sd*(L?J.hZL:J.hZR));l.kn.rotation.x=L?J.kL:J.kR;l.an.rotation.set(J.aX,0,l.sd*J.aZ)}
+    eyes.forEach((e,i)=>{e.scale.y=1-.92*J.ec;const x0=i?.04:-.04;irises[i].visible=J.ec<.5;irises[i].position.set(x0+J.ix*.007-Math.sign(x0)*J.cv*.006,.022+J.iy*.006,.113)});
+    cheeks.forEach(c=>c.scale.setScalar(.01+J.ch));brows.forEach(b=>b.position.y=.05+.018*J.br);
+    mouth.scale.set(1+2.2*J.mo,1+.7*J.sm-.2*J.mo,1);mIn.scale.set(1.2+.3*J.sm,.05+1.2*J.mo,.4);
+    tongue.visible=J.to>.05;tongue.position.set(.02*J.tx,-.066-.01*J.to,.085+.05*J.to);
+    for(const r in regions){const g=glow[r];for(const m of regions[r]){
+      if(!g){m.emissive.setRGB(0,0,0);continue}
+      const base=g.fin?(g.frac>=.999?green:g.frac>0?amber:red):green;
+      const inten=g.fin?.5:(.06+.22*g.frac);
+      if(g.flash>0){g.flash=Math.max(0,g.flash-.02);m.emissive.copy(white).lerp(base,1-g.flash).multiplyScalar(inten+.4*g.flash)}
+      else m.emissive.copy(base).multiplyScalar(inten*(g.fin?(.8+.2*Math.sin(tt*3)):1))}}
+    const hg=glow.heart;heart.material.opacity=hg?.95:0;heart.material.emissive.setRGB(hg?.6:0,0,0);heart.scale.setScalar(1+(hg?Math.sin(tt*7)*.12:0));
+    const zoomOn=act&&act.a.z;head.getWorldPosition(hw);
+    for(let i=0;i<3;i++)zt[i]=lerp(zt[i],zoomOn?hw.getComponent(i):cur.tgt[i],.06);zd=lerp(zd,zoomOn?.95:dist,.06);
+    const zy=zoomOn?.15:0,zp=zoomOn?.05:pitch;zyaw=lerp(zyaw,zoomOn?zy:yaw,.06);zpitch=lerp(zpitch,zp,.06);
+    const tg=new T.Vector3(...zt);
+    cam.position.set(tg.x+Math.sin(zyaw)*Math.cos(zpitch)*zd,tg.y+Math.sin(zpitch)*zd,tg.z+Math.cos(zyaw)*Math.cos(zpitch)*zd);cam.lookAt(tg);
+    R.render(scene,cam)})();
+  regions.heart=[];P.ok=true;
+})();
+const P3=f=>(...a)=>{if(P.ok&&P[f])P[f](...a)};
+const act=P3("act"),pose=P3("pose"),setRegion=P3("setRegion"),finalGlow=P3("final"),clearGlow=P3("clear");
+$("resetView").onclick=()=>P.ok&&P.resetView();
+
+/* ---------- patient voice ---------- */
+let tts=null;
+const echoes=[];let pVoice=null;
+function pickVoice(){try{const V=speechSynthesis.getVoices().filter(v=>/^en(-|_)US/i.test(v.lang));const pref=["Samantha","Ava","Allison","Susan","Zoe","Aria","Jenny","Google US English","Zira"];
+  pVoice=V.find(v=>pref.some(n=>v.name.includes(n)))||V[0]||null}catch(e){}}
+if("speechSynthesis" in window){pickVoice();try{speechSynthesis.addEventListener("voiceschanged",pickVoice)}catch(e){}}
+let unlocked=false;function unlockVoice(){if(unlocked)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+async function say(text){
+  $("bubbleTxt").textContent=text;const b=$("bubble");b.classList.add("on");clearTimeout(say.t);say.t=setTimeout(()=>b.classList.remove("on"),6000);
+  if(!$("voiceTog").checked||text.startsWith("(")||paused)return;
+  echoes.push({n:norm(text),at:norm(talk.value).length});
+  try{if(tts){await tts.speak(text,{voice:"rounded"});return}}catch(e){}
+  try{if("speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.92;if(pVoice)u.voice=pVoice;u.lang="en-US";speechSynthesis.speak(u)}}catch(e){}
+}
+function stripEchoes(raw){if(!echoes.length)return raw;let s=norm(raw);for(const e of echoes){if(!e.n)continue;const k=s.indexOf(e.n,Math.max(0,e.at-3));if(k>=0)s=s.slice(0,k)+" ".repeat(e.n.length)+s.slice(k+e.n.length)}return s}
+
+/* ---------- grading loop ---------- */
+const regionOf={};let prevSeen=new Set();ITEMS.forEach(it=>{const r=it.t.match(/Aortic|Pulmonic|Tricuspid|Mitral|Maximal|heart rate|thrills|pulsations/i)?"heart":it.r==="lungs"?"chest":it.r;(regionOf[r]=regionOf[r]||[]).push(it.i);it.reg=r});
+function scored(){
+  const g=grade(ITEMS,stripEchoes(talk.value+" "+partialTxt));
+  overrides.forEach(i=>{g.got+=ITEMS[i].pts-g.res[i].score;g.res[i]={...g.res[i],score:ITEMS[i].pts,ov:1}});
+  return g}
+function update(){
+  const g=scored();last=g;const pct=g.tot?Math.round(100*g.got/g.tot):0;
+  $("scorePill").textContent=pct+"%";$("barFill").style.width=pct+"%";
+  $("ptsTxt").textContent=g.got+" / "+g.tot+" points";
+  if(running)setTimeout(stUpd,0);
+  $("critTxt").textContent="♥ "+ITEMS.filter((it,i)=>it.crit&&g.res[i].score>0).length+" of "+NCRIT+" critical";
+  $("itemsTxt").textContent=g.res.filter((r,i)=>r.score>=ITEMS[i].pts).length+" of "+ITEMS.length+" items complete";
+  if(!running)return;
+  const now=Date.now();
+  g.res.forEach((r,i)=>{if(r.score<=0)return;const it=ITEMS[i];
+    if(it.an&&!animated.has(i)){animated.add(i);act(it.an,(c=>c.length>64?c.slice(0,62)+"…":c)(SECTIONS[it.s]+": "+it.t.replace(/[“”]/g,"").replace(/\s+/g," ").trim()))}
+    if(it.ps&&!posed.has(i)){posed.add(i);pose(it.ps)}
+    if(it.p&&!replied.has(i)){replied.add(i);say(it.p)}});
+  g.res.forEach((r,i)=>{const it=ITEMS[i];if(r.score>0&&!seen.has(i)){
+      const pd=pend.get(i);if(r.score<it.pts&&(!pd||pd.s!==r.score)){pend.set(i,{s:r.score,t:now});return}
+      if(r.score<it.pts&&now-pd.t<2500)return;pend.delete(i);seen.add(i);toast(it,r);
+      }});
+  for(const reg in regionOf){let a=0,b=0,fresh=false;regionOf[reg].forEach(i=>{a+=g.res[i].score;b+=ITEMS[i].pts;if(seen.has(i)&&!prevSeen.has(i))fresh=true});
+    if(a>0)setRegion(reg,a/b,fresh)}
+  prevSeen=new Set(seen);
+  if(mode==="prac")renderLive(g);
+}
+const tq=[];let tqBusy=0;
+function toast(it,r){tq.push({t:"✓ "+short(it.t)+"  +"+r.score,p:r.score<it.pts});while(tq.length>3)tq.shift();if(!tqBusy)pumpToast()}
+function pumpToast(){const q=tq.shift();if(!q){tqBusy=0;return}tqBusy=1;const d=document.createElement("div");d.className="toast"+(q.p?" p":"");d.textContent=q.t;
+  const box=$("toasts");box.appendChild(d);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>d.remove(),5500);setTimeout(pumpToast,1600)}
+let deb=null;const sched=()=>{clearTimeout(deb);deb=setTimeout(update,90)};
+let lastVal="";setInterval(()=>{if(talk.value!==lastVal){lastVal=talk.value;if(running||talk.value.trim())talk.dispatchEvent(new Event("input"))}},600);
+talk.addEventListener("input",()=>{if(!running&&talk.value.trim()&&!finished)start(true);sched()});
+
+/* ---------- start / finish ---------- */
+const LIMIT=30*60;let timeUp=false;
+const fmt=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+function start(keepText){
+  $("scorePill").style.background="";document.body.classList.add("exam-on");if(touch&&!nativeMic)$("kbBtn").hidden=false;running=true;finished=false;timeUp=false;$("timeTxt").textContent="30:00 left";$("timeTxt").classList.remove("low");overrides.clear();seen.clear();replied.clear();posed.clear();pend.clear();animated.clear();prevSeen=new Set();clearGlow();pose("sit");
+  if(!keepText)talk.value="";partialTxt="";$("partial").textContent="";
+  accum=0;paused=false;segStart=Date.now();echoes.length=0;unlockVoice();$("pauseBtn").hidden=false;$("pauseBtn").textContent="Pause";$("pausedOv").classList.remove("on");
+  clearInterval(timer);timer=setInterval(tick,500);
+  $("startBtn").textContent="Finish & grade";$("startBtn").classList.add("stop");
+  if(!keepText&&!touch)talk.focus();update();
+}
+function elapsedNow(){return Math.min(LIMIT,accum+(paused?0:(Date.now()-segStart)/1000))}
+function stUpd(){if(!last)return;const left=LIMIT-elapsedNow();$("stimer").textContent=(paused?"⏸ ":"")+fmt(Math.ceil(left))+" · "+Math.round(100*last.got/last.tot)+"% · ♥"+ITEMS.filter((it,i)=>it.crit&&last.res[i].score>0).length+"/"+NCRIT}
+function tick(){elapsed=elapsedNow();const left=LIMIT-elapsed;const tt=$("timeTxt");tt.textContent=(paused?"Paused · ":"")+fmt(Math.ceil(left))+" left";stUpd();tt.classList.toggle("low",left<=300);if(pend.size)update();if(left<=0){timeUp=true;finish()}}
+function togglePause(){if(!running)return;if(!paused){accum=elapsedNow();paused=true;stopMic();try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}$("pauseBtn").textContent="Resume";$("pausedOv").classList.add("on")}
+  else{segStart=Date.now();paused=false;$("pauseBtn").textContent="Pause";$("pausedOv").classList.remove("on")}tick()}
+tapBind($("pauseBtn"),()=>{const wasP=paused;togglePause();if(wasP&&(nativeMic||dict))startListening()});
+function finish(){
+  document.body.classList.remove("exam-on","kb");$("kbBtn").hidden=true;try{talk.blur()}catch(e){}
+  elapsed=elapsedNow();running=false;finished=true;paused=false;clearInterval(timer);stopMic();$("pauseBtn").hidden=true;$("pausedOv").classList.remove("on");$("timeTxt").classList.remove("low");
+  $("startBtn").textContent="Start new exam";$("startBtn").classList.remove("stop");
+  update();const map={};for(const reg in regionOf){let a=0,b=0;regionOf[reg].forEach(i=>{a+=last.res[i].score;b+=ITEMS[i].pts});map[reg]=a/b}finalGlow(map);
+  saveHist();renderResults();showTab("results");
+}
+tapBind($("startBtn"),()=>{unlockVoice();if(running){finish();return}start(false);if(touch){if(nativeMic&&startListening())return;talk.focus();lastHintLen=0;showKbHint()}});
+
+/* ---------- mic: Claude dictation, else browser speech, else keyboard ---------- */
+let dict=null,rec=null,micOn=false,want=false,recText="";
+const micBtn=$("micBtn");
+const touch=matchMedia("(pointer:coarse)").matches;let srOk=null;
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+const nativeMic=!!SRc&&!framed; // own web address: the app can use the mic itself
+const KB_PH="Tap here, then tap the 🎤 on your keyboard (bottom right) and talk to the patient.";
+function kbMode(){document.body.classList.add("touch");talk.placeholder=KB_PH;$("howto").innerHTML="Tap <b>Start exam</b>. The keyboard opens with the cursor in the box. Tap the 🎤 on your keyboard (bottom right) and talk to the patient. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”)."}
+if(touch&&!nativeMic)kbMode();
+if(nativeMic){talk.placeholder="Tap 🎤 Start talking. Your words appear here as you speak.";$("howto").innerHTML="Tap <b>Start exam</b> and allow the microphone. The patient listens while the button says <b>Listening</b>. Just talk; no keyboard needed. Say your actions out loud too (“I’m going to check your carotid pulses one at a time”).";$("kbBtn").hidden=true}
+function showMic(){}
+const kb=$("kbhint");let kbT=null;
+function placeHint(){const vv=window.visualViewport;const bottomGap=vv?Math.max(0,innerHeight-(vv.height+vv.offsetTop)):0;kb.style.bottom=(bottomGap+10)+"px"}
+function showKbHint(msg){kb.textContent=msg||(touch?"Now tap the 🎤 on your keyboard, bottom right ↘":"Now press the 🎤 key on your Mac keyboard (or Edit › Start Dictation)");placeHint();kb.classList.add("on");clearTimeout(kbT);kbT=setTimeout(()=>kb.classList.remove("on"),7000)}
+if(window.visualViewport){visualViewport.addEventListener("resize",placeHint);visualViewport.addEventListener("scroll",placeHint)}
+talk.addEventListener("input",()=>{if(talk.value.length>lastHintLen+8)kb.classList.remove("on")});let lastHintLen=0;
+talk.addEventListener("blur",()=>{setTimeout(()=>kb.classList.remove("on"),300);document.body.classList.remove("kb")});
+const toTop=()=>{if(document.body.classList.contains("exam-on")&&innerWidth<=760){try{window.scrollTo(0,0);document.scrollingElement.scrollTop=0}catch(e){}}};
+talk.addEventListener("focus",()=>{document.body.classList.add("kb");[300,700,1200].forEach(t=>setTimeout(toTop,t))});
+talk.addEventListener("input",()=>{talk.scrollTop=talk.scrollHeight});
+if(window.visualViewport)visualViewport.addEventListener("resize",()=>setTimeout(toTop,100));
+tapBind($("kbBtn"),()=>{talk.blur();kb.classList.remove("on")});
+function setLbl(){$("micLbl").textContent=want?"Listening… tap to stop":"Start talking";micBtn.classList.toggle("on",want)}
+function append(t){t=t.trim();if(!t)return;talk.value=(talk.value.trim()+" "+t).trim()+" ";partialTxt="";$("partial").textContent="";sched()}
+function stopMic(){want=false;micOn=false;try{dict&&dict.stop()}catch(e){}try{rec&&rec.stop()}catch(e){}setLbl()}
+function recStart(){if(!rec)return;try{rec.start()}catch(e){}}
+function startListening(){ // must run inside the tap
+  if(dict){want=true;setLbl();dict.start().then(()=>{micOn=true;setLbl()}).catch(e=>{want=false;setLbl();if(String(e&&e.code||e).includes("not_granted")){dict=null;talk.focus()}});return true}
+  if(rec&&srOk!==false&&(nativeMic||!touch)){want=true;recText="";setLbl();recStart();return true}
+  return false}
+tapBind(micBtn,()=>{
+  unlockVoice();if(running&&paused)togglePause();
+  if(want){stopMic();return}
+  if(!running)start(false);
+  if(startListening())return;
+  talk.focus();const L=talk.value.length;talk.setSelectionRange(L,L);lastHintLen=L;showKbHint()});
+(function initSR(){if(!SRc)return;
+  try{rec=new SRc()}catch(e){rec=null;return}
+  rec.continuous=!touch;rec.interimResults=true;rec.lang="en-US"; // iPhone: one phrase at a time, auto-restart
+  let doneIdx=0;
+  rec.onstart=()=>{srOk=true;micOn=true;doneIdx=0;setLbl()};
+  rec.onresult=e=>{let tmp="";for(let i=doneIdx;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){append(r[0].transcript);doneIdx=i+1}else tmp=(tmp&&r[0].transcript.startsWith(tmp))?r[0].transcript:(tmp+" "+r[0].transcript).trim()}
+    partialTxt=tmp;$("partial").textContent=tmp;sched()};
+  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){srOk=false;want=false;micOn=false;setLbl();
+      if(touch){kbMode();showKbHint("Mic not allowed here. Tap the text box, then the 🎤 on your keyboard.")}else if(!dict){talk.focus();showKbHint()}}};
+  rec.onend=()=>{micOn=false;if(partialTxt)append(partialTxt);if(want&&!paused){setTimeout(()=>{if(want)recStart()},120)}setLbl()};
+})();
+if(window.claude&&claude.use){
+  claude.use("dictation").then(d=>{if(!d)return;dict=d;showMic();
+    d.onPartial(({text})=>{partialTxt=text;$("partial").textContent=text;sched()});
+    d.onFinal(({text})=>append(text));
+    d.onState(({state})=>{micOn=state==="listening";if(!micOn&&state==="idle")want=false;setLbl()})}).catch(()=>{});
+  claude.use("tts").then(t=>{if(t)tts=t}).catch(()=>{});
+}
+
+/* ---------- mode ---------- */
+function setMode(m){mode=m;$("modeTest").setAttribute("aria-pressed",m==="test");$("modePrac").setAttribute("aria-pressed",m==="prac");$("live").classList.toggle("on",m==="prac");if(m==="prac")renderLive(last||scored())}
+$("modeTest").onclick=()=>setMode("test");$("modePrac").onclick=()=>setMode("prac");
+function renderLive(g){let h="";ITEMS.forEach((it,i)=>{const r=g.res[i],st=r.score>=it.pts?"o":r.score>0?"p":"m";
+  h+=`<div class="it ${st==="m"?"x":st}" style="opacity:${st==="m"?.6:1}"><span class="ic">${st==="o"?"✓":st==="p"?"½":""}</span><span class="t">${esc(short(it.t))}${it.crit?HEART:""}</span><span class="pts">${r.score}/${it.pts}</span></div>`});
+  $("live").innerHTML=h}
+
+/* ---------- results ---------- */
+let filt="all";
+function status(i){const r=last.res[i],it=ITEMS[i];return r.score>=it.pts?"o":r.score>0?"p":"m"}
+function renderResults(){
+  if(!last||!finished&&!last.got){return}
+  const g=last,pct=Math.round(100*g.got/g.tot);const n={o:0,p:0,m:0};ITEMS.forEach((it,i)=>n[status(i)]++);
+  let h=`<div class="res-top"><div class="ring" style="${critMissed().length?"color:var(--miss)":""}">${pct}%<small>${critMissed().length?"<b>FAIL: critical step missed</b><br>":""}${g.got} of ${g.tot} points · ${fmt(elapsed)} of 30:00${timeUp?" · time ran out":""}</small></div>
+  <div><div class="chips"><span class="chip m">${n.m} missed</span><span class="chip p">${n.p} partly said</span><span class="chip o">${n.o} complete</span></div>
+  <p class="hint" style="margin-top:10px">Misheard something you really said? Tap <b>I said it</b> to give yourself credit.</p></div></div>
+  ${(cm=>cm.length?`<div class="failbox" role="alert"><b>Automatic fail: critical safety step missed</b>These ${HEART} steps can never be forgotten. Missed:<ul>${cm.map(it=>`<li>${esc(it.t.replace(/[“”]/g,""))}</li>`).join("")}</ul></div>`:`<div class="passbox"><b>All ${NCRIT} critical safety steps done ${HEART}</b>Every heart step was acknowledged.</div>`)(critMissed())}
+  <div class="filters">${[["all","Everything"],["c",HEART+" Critical"],["m","Missed"],["p","Partly said"],["o","Complete"]].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${filt===k}">${l}</button>`).join("")}</div>`;
+  let ps=null,any=false;
+  ITEMS.forEach((it,i)=>{const st=status(i);if(filt==="c"?!it.crit:(filt!=="all"&&filt!==st))return;any=true;
+    const sec=SECTIONS[it.s];if(sec!==ps){h+=`<div class="sec">${esc(sec)}</div>`;ps=sec}
+    const r=g.res[i];const missing=it.k.filter((k,j)=>!(r.hits&&r.hits[j])&&!r.ov).map(lbl);
+    h+=`<div class="it ${st}"><span class="ic">${st==="o"?"✓":st==="p"?"½":"✕"}</span><div><div class="t">${esc(it.t)}${it.crit?HEART:""}</div>${st!=="o"?`<div class="miss">Missing: ${missing.map(m=>`<em>${esc(m)}</em>`).join(", ")}</div>`:""}${st!=="o"?`<button type="button" data-ov="${i}">I said it</button>`:r.ov?`<button type="button" data-un="${i}">Undo credit</button>`:""}</div><span class="pts">${r.score}/${it.pts}</span></div>`});
+  if(!any)h+=`<p class="empty">Nothing here. Nice.</p>`;
+  $("resBody").innerHTML=h;
+  const f=critMissed().length;$("scorePill").textContent=pct+"%"+(f?" · FAIL":"");$("scorePill").style.background=f?"var(--miss)":"";
+}
+$("resBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.f){filt=b.dataset.f;renderResults();return}
+  if(b.dataset.ov){overrides.add(+b.dataset.ov)}else if(b.dataset.un){overrides.delete(+b.dataset.un)}else return;
+  const was=running;running=false;update();running=was;saveHist(true);renderResults()});
+
+/* ---------- sheet ---------- */
+(function(){let h="",ps=null;ITEMS.forEach(it=>{const sec=SECTIONS[it.s];if(sec!==ps){h+=`<div class="sec">${esc(sec)}</div>`;ps=sec}
+  h+=`<div class="it x"><span class="ic">${it.pts}</span><div class="t">${esc(it.t)}${it.crit?HEART:""}</div><span></span></div>`});$("sheetBody").innerHTML=h})();
+
+/* ---------- history ---------- */
+const HK="h2t-history-v1";
+function loadHist(){try{return JSON.parse(localStorage.getItem(HK)||"[]")}catch(e){return[]}}
+function saveHist(replace){if(!last)return;const H=loadHist();const d=new Date();
+  const rec={d:d.toLocaleDateString()+" "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}),pct:Math.round(100*last.got/last.tot),t:Math.round(elapsed),miss:ITEMS.filter((it,i)=>status(i)==="m").length,fail:critMissed().length};
+  if(replace&&H.length)H[0]=rec;else H.unshift(rec);try{localStorage.setItem(HK,JSON.stringify(H.slice(0,30)))}catch(e){}renderHist()}
+function renderHist(){const H=loadHist();$("histBody").innerHTML=H.length?`<table><thead><tr><th>When</th><th class="n">Score</th><th>Critical</th><th class="n">Missed</th><th class="n">Time</th></tr></thead><tbody>${H.map(r=>`<tr><td>${esc(r.d)}</td><td class="n"><b>${+r.pct}%</b></td><td>${r.fail==null?"":r.fail?`<b style="color:var(--miss)">Fail (${+r.fail})</b>`:`<span style="color:var(--ok)">All ♥</span>`}</td><td class="n">${+r.miss}</td><td class="n">${fmt(+r.t)}</td></tr>`).join("")}</tbody></table>`:`<p class="empty">No attempts yet.</p>`}
+renderHist();
+function twoTap(btn,label,fn){btn.onclick=()=>{if(btn.classList.contains("arm")){btn.classList.remove("arm");btn.textContent=label;fn();return}
+  btn.classList.add("arm");btn.textContent="Tap again to confirm";clearTimeout(btn._t);btn._t=setTimeout(()=>{btn.classList.remove("arm");btn.textContent=label},3500)}}
+twoTap($("clrHist"),"Clear history",()=>{try{localStorage.removeItem(HK)}catch(e){}renderHist()});
+twoTap($("clrRes"),"Clear results",()=>{if(running)return;finished=false;last=null;overrides.clear();talk.value="";partialTxt="";clearGlow();
+  $("resBody").innerHTML='<p class="empty">Finish an exam to see what you got and what you missed.</p>';$("timeTxt").textContent="30:00 left";update()});
+
+/* ---------- tabs ---------- */
+function showTab(t){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));["exam","results","sheet","history"].forEach(s=>$(s).hidden=s!==t);if(t==="results")renderResults()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+update();
+}
+</script>
+</body>
+</html>
