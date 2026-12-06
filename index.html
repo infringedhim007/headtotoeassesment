@@ -94,7 +94,7 @@ nav button[aria-selected=true]{background:var(--ceil);color:#fff;border-color:va
 .dbl q{display:block;font-size:16px;quotes:"“" "”";color:var(--ink)}
 .dbc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chp{border-radius:10px;padding:4px 9px;font-size:13px;font-weight:700;background:light-dark(#e8f6ef,#0f2d20);color:var(--ok)}
-.chp.p{background:light-dark(#fdf3e2,#33260d);color:var(--part)}.chp small{font-weight:400;color:var(--mut)}
+.chp.p{background:light-dark(#fdf3e2,#33260d);color:var(--part)}.chp.w{outline:2px dashed var(--ceil);outline-offset:-2px}.chp.w b{color:var(--ceil)}.chp small{font-weight:400;color:var(--mut)}
 .skip{border:2px dashed var(--miss);border-radius:14px;padding:8px 12px;background:light-dark(#fdecea,#3a1712);font-size:15px}
 .skip b{color:var(--miss)}
 .pacebox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
@@ -238,6 +238,7 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
       <button type="button" id="modePrac" aria-pressed="false">Practice (show checklist)</button>
     </div>
     <label class="tog"><input type="checkbox" id="voiceTog"> Patient talks out loud</label>
+    <label class="tog"><input type="checkbox" id="strictTog"> Exact wording only (no credit for saying it differently)</label>
     <div class="live" id="live"></div>
   </div>
 </div>
@@ -255,7 +256,9 @@ textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:
   <ol>
     <li><b>Start the exam.</b> Tap <b>Start exam</b>. The 30-minute timer starts, the keyboard opens, and the screen switches to exam view: patient on top, your words right under it. Tap the 🎤 <b>on the keyboard</b> (bottom right) and talk. If the keyboard mic stops, tap the 🎤 again; your words stay. On a Mac: click <b>🎤 Start talking</b>, or press the 🎤 key / Edit › Start Dictation.</li>
     <li><b>Talk to the patient like it’s real.</b> Say your actions out loud (“I’m performing hand hygiene”, “I’m going to check your carotid pulses one at a time”). It can only grade what it hears.</li>
-    <li><b>Say findings the way the Assessment Guide says them.</b> Every key word is a point; leaving out “bilaterally” or “equal” costs points. Numbers work either way (“five out of five” or “5/5”).</li>
+    <li><b>Say your findings clearly; order and exact wording are flexible.</b> You can do the sections in any order. If you say the right thing in different words (“no crackles or wheezes,” “2+ and equal on both sides,” “PERRLA”), you still get credit, like a tester would give. Each key finding is a point, so leaving one out (like “bilaterally”) still costs a point. The Debrief marks those steps with a dashed outline and shows the guide’s exact wording to learn.</li>
+    <li><b>Hard medical words are OK.</b> If dictation misspells a word like sclera, nystagmus, uvula, exudate or Romberg, the app recognizes what you meant.</li>
+    <li><b>Want to practice word-perfect?</b> Turn on <b>Exact wording only</b> under the score. Then only the guide’s exact words count.</li>
     <li><b>Never skip a <span class="crit" style="margin:0">♥</span> step.</b> Nine critical safety steps: hand hygiene, name and DOB, privacy/draping, general survey, thorax, breath sounds front and back, carotids, Romberg. Missing any one is an automatic fail, whatever the score. The counter under the score shows how many you’ve done.</li>
     <li><b>Watch the patient.</b> It moves when you give a command (ROM, face, eyes, positions) and the body lights up green where you’ve assessed. Each step you get right pops up big in the middle with its points; ♥ steps pop up in red. The bar at the bottom says which step it’s acting out.</li>
     <li><b>Pause if something goes wrong.</b> Tap <b>Pause</b> to stop the clock if the mic or dictation acts up. Fix the text if needed, then tap <b>Resume</b> or 🎤 Talk.</li>
@@ -450,7 +453,7 @@ td.n,th.n{text-align:right}
 // Head-to-toe checklist: text = her exact wording. a = anchor regex, k = scored key groups.
 const SECTIONS=["Introduction","General survey","Head & face","Cranial nerves V & VII","Eyes","Nose & mouth","Ears","Neck","Neck range of motion","Thorax & lungs","Cardiac","Upper extremities","Lower extremities","Ankles","Abdomen","Shoulders","Elbows","Forearms","Wrists","Strength & coordination","Hips","Knees","Spine","Gait, balance & closing"];
 const SYM="symmetric",BIL="bilateral",FIVE="5 out of 5",G2="grade 2|2 plus|plus 2",LIM="limitation|limited",PAIN="pain";
-function rom(s,r,t,cue,term,extra){return {s,r,t,a:term,k:[cue,term],w:[7,7],...(extra||{})}}
+function rom(s,r,t,cue,term,extra){return {s,r,t,a:term,k:[cue,term],w:[7,3],...(extra||{})}}
 function full(s,r,t,a,joint,nb){return {s,r,t,a,k:["full","active","range of motion|motion",joint].concat(nb?[]:[BIL]),w:[12,14]}}
 const ITEMS=[
 // 0 Introduction
@@ -463,8 +466,8 @@ const ITEMS=[
 {s:1,r:"body",t:"“Patient is alert, kempt, sitting upright, and in no apparent distress. Speech is clear and coherent, behavior is cooperative, and mood appears relaxed.”",a:"alert|kempt|apparent distress",k:["alert","kempt|well groomed","sitting upright|upright","no apparent distress|no distress|nad","speech is clear|clear and coherent","coherent","cooperative","relaxed"],w:[8,40]},
 // 2 Head & face
 {s:2,r:"head",t:"“Head is normocephalic, symmetrical, free of lesions, masses or swelling, with no involuntary facial movements”",a:"normocephalic|normo ?cephalic|normal cephalic|normocephalic",k:["head","normocephalic|normo ?cephalic|normal cephalic",SYM,"lesion","mass","swelling","involuntary"],w:[6,25]},
-{s:2,r:"head",t:"“Face is symmetrical, with no lesions, swelling, or redness. Skin color is consistent with complexion”",a:"face is|face\\b",k:["face",SYM,"lesion","swelling","redness","complexion"],w:[4,24]},
-{s:4,r:"eyes",t:"Pull down lower lids “Conjunctiva is pink and moist, sclera is China white, and there is no redness, or discharge. Eyelids are symmetrical and not drooping”",a:"conjunctiva|sclera",k:["lower lid|lids? down|pull down","conjunctiva","pink","moist","sclera","china white|chinese white|white","redness|discharge","eyelids?","droop|ptosis"],w:[14,32]},
+{s:2,r:"head",t:"“Face is symmetrical, with no lesions, swelling, or redness. Skin color is consistent with complexion”",a:"face (is|appears|looks)",k:["face",SYM,"lesion","swelling","redness","complexion"],w:[4,24]},
+{s:4,r:"eyes",t:"Pull down lower lids “Conjunctiva is pink and moist, sclera is China white, and there is no redness, or discharge. Eyelids are symmetrical and not drooping”",a:"conjunctiva|sclera",k:["lower lid|lids? down|pull down","conjunctiva","pink","moist","sclera","china white|chinese white|white","redness","discharge","eyelids?","droop|ptosis"],w:[14,32]},
 // 3 CN V & VII
 {s:3,r:"head",t:"Ask to close eyes and use cotton on forehead, cheeks, chin. “Tell me if you can feel this”",a:"feel this|feel that|can you feel",k:["close (your )?eyes","cotton|forehead|cheeks?|chin","feel this|feel that|can you feel"],w:[16,6],p:"Yes, I can feel that."},
 {s:3,r:"head",t:"“I’m going to push up on your jaw and see if you can open it”",a:"jaw",k:["push","jaw","open"],w:[8,10],p:"Okay."},
@@ -473,44 +476,44 @@ const ITEMS=[
 {s:3,r:"head",t:"“Cranial nerve 7-facial is intact”",a:"cranial nerve 7|nerve 7|cn 7|facial (nerve )?(is )?intact",k:["cranial nerve 7|nerve 7|cn 7","intact"],w:[6,8]},
 // 4 Eyes
 {s:4,r:"eyes",t:"Get Jaegar and ask them to cover each eye and read the smallest line. State acuity and “cranial nerve 2-Optic is intact”",a:"jaeger|jaegar|jager|yeager|jaguar|smallest line|optic|cranial nerve 2",k:["jaeger|jaegar|jager|yeager|jaguar|eye chart|card","cover","smallest line|smallest","acuity|\\d+ out of \\d+|\\d+ \\d+ vision","cranial nerve 2|nerve 2|cn 2","intact"],w:[20,25]},
-{s:4,r:"eyes",t:"Look at pupils, state measurement, equal, and round",a:"millimet|\\d mm|round",k:["pupils?","\\d ?(mm|millimet)|millimet","equal","round"],w:[10,10]},
+{s:4,r:"eyes",t:"Look at pupils, state measurement, equal, and round",a:"millimet|\\d mm\\b|round\\b",k:["pupils?","\\d ?(mm|millimet)|millimet","equal","round"],w:[10,10]},
 {s:4,r:"eyes",t:"Put hand on nose and shine light on either side",a:"shine|penlight|pen light|flashlight|hand on (your )?nose",k:["nose","light"],w:[10,12]},
 {s:4,r:"eyes",t:"“Pupils are reactive to direct and consensual light, bilaterally”",a:"reactive|consensual",k:["pupils?","reactive","direct","consensual","light",BIL],w:[6,14]},
 {s:4,r:"eyes",t:"Ask them to look at finger at arm’s length away and move toward face. “Pupils are accommodating, bilaterally”",a:"accommodat",k:["finger","arms? length","toward (your |the )?face|towards (your |the )?face","accommodat",BIL],w:[25,8]},
-{s:4,r:"eyes",t:"Do six cardinal fields",a:"cardinal",k:["six|6","cardinal"],w:[4,4]},
+{s:4,r:"eyes",t:"Do six cardinal fields",a:"cardinal",k:["six|6","cardinal"],w:[3,1],n:"intact|in all|movements"},
 {s:4,r:"eyes",t:"“Extraocular movements are intact in all six cardinal fields, with no nystagmus. Cranial nerves 3-oculomotor, 4-trochlear, and 6-abducens, are intact”",a:"extraocular|extra ocular|nystagmus|oculomotor|ocular motor|trochlear|abducens|nerves? 3\\b",k:["extraocular|extra ocular","intact","cardinal","nystagmus","nerve 3|cn 3","nerve 4|cn 4|\\b3 (and )?4\\b|\\b3 \\w+ (and )?4\\b","nerve 6|cn 6|\\b4 (and )?6\\b|\\b4 \\w+ (and )?6\\b|and 6\\b"],w:[12,35]},
 // 5 Nose & mouth
 {s:5,r:"nose",t:"Look at nose, ask them to hold one nostril at a time and breathe.",a:"nostril",k:["nose","nostril","breathe?"],w:[12,10]},
 {s:5,r:"nose",t:"“Nose is free of discharge, and nares are patent bilaterally.”",a:"patent|nares",k:["nose","discharge","nares|nostrils","patent",BIL],w:[12,10]},
 {s:5,r:"mouth",t:"Have them pull down lower lip, look inside mouth with light “Buccal mucosa and gums are pink, moist, and free of lesions. Teeth are partially intact”",a:"buccal|buckle|bucal|mucosa|gums",k:["lower lip","mouth","buccal|buckle|bucal","mucosa","gums","pink","moist","lesion","teeth","partially"],w:[18,25]},
 {s:5,r:"mouth",t:"Tell them to open mouth and say ahhh",a:"say a+h*\\b|a+h+\\b",k:["open (your )?mouth|open wide","a+h+\\b|say a\\b"],w:[8,4],p:"Ahhhh."},
-{s:5,r:"mouth",t:"“Uvula is midline and the soft palate rises symmetrically. Pharynx is pink and moist, without erythema or exudate. Tonsils are a 1 plus bilaterally, without redness or discharge. Cranial nerves 9-glossopharyngeal and ten-vagus are intact”",a:"uvula|soft palate|pharynx|tonsils?",k:["uvula","midline","soft palate","rises",SYM,"pharynx","pink","moist","erythema","exudate","tonsils?","1 plus|plus 1|1 positive","redness|discharge","nerve 9|cn 9","nerve 10|cn 10|\\b9 (and )?10\\b|\\b9 \\w+ (and )?10\\b|and 10\\b","intact"],w:[6,70]},
+{s:5,r:"mouth",t:"“Uvula is midline and the soft palate rises symmetrically. Pharynx is pink and moist, without erythema or exudate. Tonsils are a 1 plus bilaterally, without redness or discharge. Cranial nerves 9-glossopharyngeal and ten-vagus are intact”",a:"uvula|soft palate|pharynx|tonsils?",k:["uvula","midline","soft palate","rises",SYM,"pharynx","pink","moist","erythema","exudate","tonsils?","1 plus|plus 1|1 positive","redness","discharge","nerve 9|cn 9","nerve 10|cn 10|\\b9 (and )?10\\b|\\b9 \\w+ (and )?10\\b|and 10\\b","intact"],w:[6,70]},
 {s:5,r:"mouth",t:"Ask them to stick out tongue and move it front left to right. Ask them to say, “Light, tight, dynamite”.",a:"lighttightdynamite|dynamite|stick out (your )?tongue",k:["stick out|tongue out","tongue","left (to|and) right|side to side","lighttightdynamite|dynamite"],w:[18,10],p:"Light, tight, dynamite."},
 {s:5,r:"mouth",t:"“Tongue protrudes midline, strength is equal bilaterally, and articulation is clear. Cranial nerve 12-hypoglossal is intact”",a:"protrud|hypoglossal|hypo glossal|articulation|nerve 12",k:["tongue","protrud","midline","strength","equal",BIL,"articulation","clear","cranial nerve 12|nerve 12|cn 12","intact"],w:[8,30]},
 // 6 Ears
-{s:6,r:"ears",t:"Inspect ears",a:"ears?\\b",k:["inspect|look|check|exam","ears?\\b"],w:[6,4],g:1},
+{s:6,r:"ears",t:"Inspect ears",a:"(inspect|look|check|exam)\\w* (at |in )?(your |the |both )?ears\\b",k:["inspect|look|check|exam","ears?\\b"],w:[6,4],g:1},
 {s:6,r:"ears",t:"“Ears are symmetrical, free of redness, swellings, and lesions”",a:"ears (are|is)",k:["ears",SYM,"redness","swelling","lesion"],w:[2,14]},
 {s:6,r:"ears",t:"Rub fingers in each ear",a:"\\brub",k:["rub","fingers?","each ear|both ears|ear"],w:[6,10],p:"Yes, I can hear that on both sides."},
 {s:6,r:"ears",t:"“Cranial nerve 8- vestibulocochlear is intact”",a:"vestibulocochlear|vestibulo ?cochlear|vestibular|cochlear|cranial nerve 8|nerve 8|cn 8",k:["cranial nerve 8|nerve 8|cn 8","intact"],w:[6,8]},
 // 7 Neck
-{s:7,r:"neck",t:"Look at neck",a:"neck",k:["neck"],w:[4,4],g:1},
+{s:7,r:"neck",t:"Look at neck",a:"(look|inspect|check|exam)\\w* (at |of )?(your |the )?neck\\b",k:["neck"],w:[4,4]},
 {s:7,r:"neck",t:"“Neck is symmetrical, with no visible swelling or masses. Trachea is midline”",a:"trachea",k:["neck",SYM,"swelling","mass","trachea","midline"],w:[18,6]},
 {s:7,r:"neck",t:"Push on shoulders for resistance",a:"resistance|push (down )?on (your )?shoulders",k:["push","shoulders?","resist|shrug"],w:[8,8]},
-{s:7,r:"neck",t:"“Shoulder shrug is symmetrical, with strength 5/5 bilaterally, Cranial nerve 11-spinal accessory is intact”",a:"spinal accessory|accessory|cranial nerve 11|nerve 11|shrug is",k:["shrug",SYM,FIVE,BIL,"cranial nerve 11|nerve 11|cn 11","intact"],w:[16,10]},
+{s:7,r:"neck",t:"“Shoulder shrug is symmetrical, with strength 5/5 bilaterally, Cranial nerve 11-spinal accessory is intact”",a:"spinal accessory|cranial nerve 11|nerve 11\\b|cn 11|shrug is|shoulder shrug",k:["shrug",SYM,FIVE,BIL,"cranial nerve 11|nerve 11|cn 11","intact"],w:[16,10]},
 // 8 Neck ROM
 {s:8,r:"neck",t:"ROM",a:"range of motion|\\brom\\b",k:["range of motion|\\brom\\b"],w:[2,2],g:1,n:"full|active|without|ankles|hips|knees|lumbar|cervical|elbows|strength"},
 rom(8,"neck","Chin towards chest “Flexion”","chin|chest","flexion"),
-rom(8,"neck","Look up “Extension”","look up|up\\b|ceiling","extension"),
-rom(8,"neck","Ear towards shoulders “Lateral flexion”","ears?|shoulders?","lateralflexion"),
-rom(8,"neck","Look over each shoulder “Rotation”","over (each|your|the|one)|shoulders?|turn","rotation"),
+rom(8,"neck","Look up “Extension”","look up|ceiling|head back|tilt (your )?head back","extension"),
+rom(8,"neck","Ear towards shoulders “Lateral flexion”","ears? (to|towards?)|ears?\\b","lateralflexion"),
+rom(8,"neck","Look over each shoulder “Rotation”","look over|over (each|your|the|one) shoulder|turn (your )?head","rotation"),
 full(8,"neck","“Full active range of motion of the cervical spine without pain or limitation.”","cervical","cervical",1),
 // 9 Thorax & lungs
 {s:9,r:"chest",t:"Have them sit up straight on edge of table to inspect Thorax and RR.",a:"edge of (the )?(table|bed)|sit up straight",k:["sit","straight|edge","thorax|respirat|rr\\b|breathing"],w:[8,14],ps:"sit",p:"Okay."},
-{s:9,r:"chest",t:"“Thorax is symmetrical with a 1:2 AP ratio. Respirations are regular and unlabored at 16 breaths per minute, without accessory muscle use. Skin is intact and free of lesions, swelling or redness and color is consistent with complexion”",a:"thorax|ap ratio|accessory muscle|unlabored",k:["thorax",SYM,"1 to 2|1 2\\b","ap|anteroposterior|anterior posterior","respirations?","regular","unlabored|un labored","16","accessory muscle","skin","intact","lesion","swelling|redness","complexion"],w:[6,60]},
+{s:9,r:"chest",t:"“Thorax is symmetrical with a 1:2 AP ratio. Respirations are regular and unlabored at 16 breaths per minute, without accessory muscle use. Skin is intact and free of lesions, swelling or redness and color is consistent with complexion”",a:"thorax is|ap ratio|accessory muscle|unlabored|1 to 2\\b",k:["thorax",SYM,"1 to 2|1 2\\b","ap|anteroposterior|anterior posterior","respirations?","regular","unlabored|un labored","16","accessory muscle","skin","intact","lesion","swelling","redness","complexion"],w:[6,60]},
 {s:9,r:"lungs",t:"Start at clavicle and go from one side to the other. Ask them to take a deep breathe in and out every time they feel the stethoscope.",a:"clavicle|collar ?bone",k:["clavicle|collar ?bone","side to (the )?(side|other)|one side|other side|across","deep breath","stethoscope"],w:[6,28],p:"(breathes in… and out)"},
-{s:9,r:"lungs",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear” ",a:"breath sounds",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
+{s:9,r:"lungs",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear” ",a:"breath sounds",pref:"front|anterior|clavicle|chest",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
 {s:9,r:"back",t:"Move to back. Repeat.",a:"mov\\w* (on )?to (the |your )?back|posterior|listen\\w* to (your |the )?back|(go|going|switch)\\w* to (the |your )?back",k:["back|posterior"],w:[2,2]},
-{s:9,r:"back",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear”",a:"breath sounds",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
+{s:9,r:"back",t:"“Breath sounds are clear and equal bilaterally, with no adventitious sounds. Right middle lobe is also clear”",a:"breath sounds",pref:"back|posterior",k:["breath sounds","clear","equal",BIL,"adventitious","right middle lobe|middle lobe"],w:[3,22]},
 {s:9,r:"chest",t:"Hands under ribs.",a:"ribs",k:["hands?","ribs"],w:[8,6]},
 {s:9,r:"chest",t:"“Chest expansion is symmetrical bilaterally”",a:"expansion",k:["chest","expansion",SYM,BIL],w:[4,8]},
 {s:9,r:"back",t:"CVA!!!! Check kidneys",a:"cva|costovertebral|kidney|flank",k:["cva|costovertebral","kidney"],w:[10,10],p:"No, that doesn't hurt."},
@@ -527,18 +530,18 @@ full(8,"neck","“Full active range of motion of the cervical spine without pain
 {s:10,r:"heart",t:"“No heaves or thrills palpated. PMI is palpable at the 5th intercostal space, left midclavicular line”",a:"thrills?",k:["heaves","thrills?","pmi|point of maxim","palpable|palpated","5th intercostal","midclavicular"],w:[6,20]},
 {s:10,r:"heart",t:"Auscultate same areas with both diaphragm and bell “Heart rate is 72 BPM with a regular rhythm. S1 and S2 are present at the expected locations, with no murmurs or extra heart sounds.”",a:"heart rate|murmurs?|s1|diaphragm",k:["auscultat|listen","diaphragm","bell","heart rate","72","bpm|beats per minute","regular rhythm","s1","s2","expected locations?|expected","murmurs?","extra (heart )?sounds"],w:[16,40]},
 // 11 Upper extremities
-{s:11,r:"arms",t:"Inspect arms “Upper extremities are symmetrical, free of edema, lesions, or bruising. Skin is warm and dry. Intact.”",a:"upper extremities (are|is)|upper extremity is|arms",k:["upper extremit",SYM,"edema","lesion","bruis","warm","dry","intact"],w:[4,26],n:"strength"},
-{s:11,r:"arms",t:"Brachial and radial pulses on each arm",a:"brachial",k:["brachial","radial"],w:[4,10],g:1},
+{s:11,r:"arms",t:"Inspect arms “Upper extremities are symmetrical, free of edema, lesions, or bruising. Skin is warm and dry. Intact.”",a:"upper extremities (are|is)|upper extremity is|inspect (the |your )?arms|arms (are|look)",k:["upper extremit",SYM,"edema","lesion","bruis","warm","dry","intact"],w:[4,26],n:"strength"},
+{s:11,r:"arms",t:"Brachial and radial pulses on each arm",a:"(brachial and radial|radial and brachial) pulses (on|in) (each|both)|(check|take|palpat|feel|assess)\\w*( your| the| her| his)? (brachial|radial)",k:["brachial","radial"],w:[6,10]},
 {s:11,r:"arms",t:"“Brachial pulses grade 2 and equal bilaterally” “Radial pulses are grade 2 and equal bilaterally”",a:"brachial pulses?",k:["brachial","radial",G2,"equal",BIL],w:[3,20]},
 {s:11,r:"hands",t:"Check capillary refill “Capillary refill is less than 2 seconds and equal bilaterally. Nails are absent of clubbing”",a:"capillary refill",k:["capillary refill","less than 2|under 2","seconds?","equal",BIL,"nails","clubbing"],w:[4,15],g:1,n:"toes?|lower limbs|hair|varicos"},
 // 12 Lower extremities
-{s:12,r:"legs",t:"Move onto legs. Check for pitting edema. Take Tibial and Pedal pulses. Capillary refill on toes.",a:"pitting edema|pitting|toes",k:["legs","pitting edema|pitting","tibial","pedal|petal|paddle","capillary refill","toes"],w:[16,22],n:"no pitting|lower limbs are"},
-{s:12,r:"legs",t:"“Tibial pulses are grade 2 and equal bilaterally.” “Pedal pulses are grade 2 and equal bilaterally” ",a:"tibial pulses?|pedal pulses?|petal pulses?",k:["tibial","pedal|petal|paddle",G2,"equal",BIL],w:[4,20]},
-{s:12,r:"legs",t:"“Lower limbs are symmetrical. No pitting edema. Hair is evenly distributed. No visible varicosities. Capillary refill is less than 2 seconds bilaterally”",a:"lower limbs|varicos|evenly distributed",k:["lower limbs|lower extremities are",SYM,"no pitting|pitting","hair","evenly distributed|distributed","varicos","capillary refill","less than 2|under 2",BIL],w:[8,36]},
-{s:12,r:"legs",t:"Do sharp dull test on both legs. (Thigh, calf, foot)",a:"sharp (or|and) dull|sharp dull",k:["sharp","dull","legs?|thigh|calf|foot"],w:[10,14],p:"Sharp… dull… sharp."},
+{s:12,r:"legs",t:"Move onto legs. Check for pitting edema. Take Tibial and Pedal pulses. Capillary refill on toes.",a:"pitting edema|pitting|tibial and pedal|move (onto|on to|to) (the )?legs",k:["legs","pitting edema|pitting","tibial","pedal|petal|paddle","capillary refill","toes"],w:[16,22],nb:"no pitting|no visible|lower limbs are"},
+{s:12,r:"legs",t:"“Tibial pulses are grade 2 and equal bilaterally.” “Pedal pulses are grade 2 and equal bilaterally” ",a:"(tibial|pedal|petal|paddle) pulses? (are|is|grade|2|plus)|dorsalis pedis|posterior tibial pulses? (are|is|grade|2)",k:["tibial","pedal|petal|paddle",G2,"equal",BIL],w:[4,20]},
+{s:12,r:"legs",t:"“Lower limbs are symmetrical. No pitting edema. Hair is evenly distributed. No visible varicosities. Capillary refill is less than 2 seconds bilaterally”",a:"lower limbs|lower extremities are|varicos|evenly distributed",k:["lower limbs|lower extremities are",SYM,"no pitting|pitting","hair","evenly distributed|distributed","varicos","capillary refill","less than 2|under 2",BIL],w:[8,36]},
+{s:12,r:"legs",t:"Do sharp dull test on both legs. (Thigh, calf, foot)",a:"sharp (or|and) dull|sharp dull",k:["sharp","dull","legs?|thigh|calf|foot"],w:[10,6],n:"sensation",p:"Sharp… dull… sharp."},
 {s:12,r:"legs",t:"“Sharp and dull sensation is intact and equal bilaterally”",a:"sensation",k:["sharp","dull","sensation","intact","equal",BIL],w:[6,8]},
 // 13 Ankles
-{s:13,r:"feet",t:"Now ROM and strength.",a:"(range of motion|rom) (and|in) strength",k:["range of motion|rom","strength"],w:[2,4],g:1},
+{s:13,r:"feet",t:"Now ROM and strength.",a:"(range of motion|rom) (and|in) strength\\b(?! tests?)",k:["range of motion|rom","strength"],w:[2,4],g:1},
 {s:13,r:"feet",t:"Toes toward head “Dorsiflexion”",a:"dorsiflexion",k:["toes|head|up","dorsiflexion"],w:[7,7]},
 {s:13,r:"feet",t:"Toes down “Plantar flexion”",a:"plantarflexion",k:["toes|down","plantarflexion"],w:[7,7]},
 {s:13,r:"feet",t:"Soles inward “Inversion”",a:"inversion",k:["soles?|inward|in\\b","inversion"],w:[7,7]},
@@ -557,56 +560,56 @@ full(13,"feet","“Full active range of motion of the ankles bilaterally, withou
 {s:14,r:"abdomen",t:"Tell them you are about to press down on their abdomen, first lightly and then harder, and to let you know if there is any tenderness. Palpate all four lightly and then deeper. ",a:"press|lightly",k:["press","lightly","harder|deeper|deep","tender|hurt|pain","palpat"],w:[10,28],n:"soft and",p:"Okay… no, that doesn't hurt."},
 {s:14,r:"abdomen",t:"“Abdomen is soft and nontender, without masses or guarding. If tenderness was reported, I would ask whether it was more tender on the way out”",a:"guarding|soft and",k:["soft","non ?tender|not tender","mass","guarding","tenderness|reported","way out"],w:[8,30]},
 // 15 Shoulders
-{s:15,r:"arms",t:"Sit them up for ROM and strength tests.",a:"sit (you |them )?(back )?up|sit up",k:["sit","range of motion|rom|strength"],w:[3,10],ps:"sit",p:"Okay."},
-rom(15,"arms","Arms up and forward “Flexion”","arms? up|forward|up and","flexion"),
-rom(15,"arms","Arms backward “Extension”","backward|arms? back","extension"),
-rom(15,"arms","Arms out to the sides and up “Abduction”","sides?|out","abduction"),
-rom(15,"arms","Arms back down “Adduction”","down","adduction"),
-rom(15,"arms","Rotate inward (X) “Internal rotation”","inward|rotate in|\\bx\\b","internalrotation"),
-rom(15,"arms","Rotate outward (handcuffs) “External rotation”","outward|handcuff","externalrotation"),
+{s:15,r:"arms",t:"Sit them up for ROM and strength tests.",a:"sit (you |them )?(back )?up\\b(?! straight)",k:["sit","range of motion|rom|strength"],w:[3,10],ps:"sit",p:"Okay."},
+rom(15,"arms","Arms up and forward “Flexion”","arms? (straight )?up|arms? forward|up and forward|raise (your )?arms","flexion"),
+rom(15,"arms","Arms backward “Extension”","arms? back(ward)?|backward","extension"),
+rom(15,"arms","Arms out to the sides and up “Abduction”","arms? out|out to (the|your) sides?","abduction"),
+rom(15,"arms","Arms back down “Adduction”","arms? (back )?down|back down|bring (your )?arms","adduction"),
+rom(15,"arms","Rotate inward (X) “Internal rotation”","arms?.{0,12}in(ward)?\\b|\\bx\\b|cross","internalrotation"),
+rom(15,"arms","Rotate outward (handcuffs) “External rotation”","handcuff|arms?.{0,12}out(ward)?\\b","externalrotation"),
 rom(15,"arms","Make circles “Circumduction”","circles?","circumduction"),
 // 16 Elbows
 rom(16,"arms","Bend in “Flexion”","bend in|bend (your )?elbows?|elbows?","flexion"),
-rom(16,"arms","Straighten “Extension”","straighten","extension"),
+rom(16,"arms","Straighten “Extension”","straighten (your )?(arms?|elbows?)|straighten\\b(?! (your )?legs?)","extension"),
 // 17 Forearms
 rom(17,"arms","Palms up “Supination”","palms? up|up\\b","supination"),
 rom(17,"arms","Palms down “Pronation”","palms? down|down\\b","pronation"),
 // 18 Wrists
-rom(18,"hands","Bend down “Flexion”","bend down|down\\b|wrists?","flexion"),
-rom(18,"hands","Bend up “Extension”","bend up|up\\b|wrists?","extension"),
+rom(18,"hands","Bend down “Flexion”","bend (your )?(wrists? |hands? )?down|wrists? down|wrists?","flexion"),
+rom(18,"hands","Bend up “Extension”","bend (your )?(wrists? |hands? )?up|wrists? (up|back)|wrists?","extension"),
 rom(18,"hands","Inward “Radial deviation”","inward|in\\b","radialdeviation"),
 rom(18,"hands","Outward “Ulnar deviation”","outward|out\\b","ulnardeviation"),
-{s:18,r:"arms",t:"“Full active range of motion, elbows and wrists, bilaterally, without pain or limitation”",a:"elbows and wrists|elbows|wrists",k:["full","active","range of motion|motion","elbows","wrists",BIL],w:[8,14]},
+{s:18,r:"arms",t:"“Full active range of motion, elbows and wrists, bilaterally, without pain or limitation”",a:"elbows (and|&) wrists|(motion|rom),? (of )?(the )?(elbows|wrists)|(elbows|wrists),? bilaterally",k:["full","active","range of motion|motion","elbows","wrists",BIL],w:[8,14]},
 // 19 Strength & coordination
 {s:19,r:"hands",t:"Have them squeeze fingers “Grip strength is 5/5 and equal bilaterally”",a:"grip|squeeze",k:["squeeze","fingers?","grip strength|grip",FIVE,"equal",BIL],w:[8,14]},
 {s:19,r:"arms",t:"Elbows bent, have them push fists on my hands. Pull on their forearm towards me.",a:"fists?|pull on",k:["elbows? bent|bend (your )?elbows","push","fists?","pull","forearm"],w:[12,16]},
 {s:19,r:"arms",t:"“Upper extremity strength is 5/5 and equal bilaterally”",a:"upper extremit(y|ies) strength",k:["upper extremit(y|ies) strength",FIVE,"equal",BIL],w:[2,10]},
-{s:19,r:"legs",t:"Push on thighs and have them push up. Push on shins and have them push forward. Hands on calves and have them push back.",a:"shins?|thighs",k:["thighs?","push up","shins?","push forward|forward","calves|calf","push back"],w:[10,26]},
+{s:19,r:"legs",t:"Push on thighs and have them push up. Push on shins and have them push forward. Hands on calves and have them push back.",a:"shins?\\b|thighs\\b",k:["thighs?","push up","shins?","push forward|forward","calves|calf","push back"],w:[10,26]},
 {s:19,r:"legs",t:"“Lower extremity strength is 5/5 and equal bilaterally.”",a:"lower extremit(y|ies) strength",k:["lower extremit(y|ies) strength",FIVE,"equal",BIL],w:[2,10]},
 {s:19,r:"hands",t:"Rapid alternating movements with hands",a:"rapid alternating|alternating",k:["rapid alternating|alternating","hands?"],w:[4,6],n:"smooth"},
 {s:19,r:"hands",t:"“Rapid alternating movements are smooth and coordinated bilaterally”",a:"smooth|coordinated",k:["rapid alternating","smooth","coordinated",BIL],w:[6,6]},
 // 20 Hips
 {s:20,r:"legs",t:"Have them stand up",a:"stand up|stand",k:["stand"],w:[2,2],ps:"stand",p:"Okay."},
-rom(20,"legs","Lift knee forward “Flexion”","lift|knee","flexion"),
-rom(20,"legs","Move leg back “Extension”","legs? back|back\\b","extension"),
-rom(20,"legs","Move leg out to side “Abduction”","sides?|out\\b","abduction"),
-rom(20,"legs","Bring leg toward midline “Adduction”","midline|in\\b","adduction"),
-rom(20,"legs","Rotate thigh in “Internal rotation”","thigh|in\\b|inward","internalrotation"),
-rom(20,"legs","Rotate thigh outward “External rotation”","thigh|outward|out\\b","externalrotation"),
+rom(20,"legs","Lift knee forward “Flexion”","lift (your )?knee|knee (up|forward)","flexion"),
+rom(20,"legs","Move leg back “Extension”","legs? back(ward)?|kick back","extension"),
+rom(20,"legs","Move leg out to side “Abduction”","legs? out|out to (the|your) side","abduction"),
+rom(20,"legs","Bring leg toward midline “Adduction”","midline|legs? (back )?in\\b|toward (the )?middle","adduction"),
+rom(20,"legs","Rotate thigh in “Internal rotation”","thighs?.{0,10}in(ward)?\\b|legs?.{0,10}in(ward)?\\b","internalrotation"),
+rom(20,"legs","Rotate thigh outward “External rotation”","thighs?.{0,10}out(ward)?\\b|legs?.{0,10}out(ward)?\\b","externalrotation"),
 full(20,"legs","“Full active range of motion of the hips bilaterally without pain or limitation”","hips","hips"),
 // 21 Knees
-rom(21,"legs","Heel towards bum “Flexion”","heel|bum|butt","flexion"),
-rom(21,"legs","Straighten leg “Extension”","straighten|leg","extension"),
+rom(21,"legs","Heel towards bum “Flexion”","heel|bum|butt|bend (your )?knee","flexion"),
+rom(21,"legs","Straighten leg “Extension”","straighten (your )?(leg|knee)","extension"),
 full(21,"legs","“Full active range of motion of the knees bilaterally without pain or limitation”","knees","knees"),
 // 22 Spine
 {s:22,r:"back",t:"Look at spine. “Spine is midline with expected curvature. Shoulders are level bilaterally”",a:"curvature|spine is",k:["spine","midline","expected curvature|curvature","shoulders","level",BIL],w:[8,14]},
-rom(22,"back","Bend forward “Flexion”","bend forward|forward","flexion"),
-rom(22,"back","Bend back “Extension”","bend back|back\\b","extension"),
-rom(22,"back","Bend to each side “Lateral flexion”","each side|side","lateralflexion"),
-rom(22,"back","Turn upper body to each side “Rotation”","turn|upper body|twist","rotation"),
+rom(22,"back","Bend forward “Flexion”","bend (over|forward)|touch (your )?toes","flexion"),
+rom(22,"back","Bend back “Extension”","bend back(ward)?|lean back","extension"),
+rom(22,"back","Bend to each side “Lateral flexion”","bend (to )?(each|the|one) side|side to side","lateralflexion"),
+rom(22,"back","Turn upper body to each side “Rotation”","upper body|twist|turn (your )?(torso|body|trunk)","rotation"),
 full(22,"back","“Full active range of motion of the lumbar spine without pain or limitation”","lumbar","lumbar",1),
 // 23 Gait, balance, closing
-{s:23,r:"legs",t:"Have them walk to the wall",a:"walk",k:["walk","wall"],w:[3,6],p:"Okay."},
+{s:23,r:"legs",t:"Have them walk to the wall",a:"walk (to|over|across)|(have|has|let) (them|her|him|the patient) walk|walk\\b(?! (is|steady|without))(?!s)",k:["walk","wall"],w:[3,6],p:"Okay."},
 {s:23,r:"legs",t:"“Gait is steady and mobility is independent”",a:"gait|mobility",k:["gait","steady","mobility","independent"],w:[4,8]},
 {s:23,r:"body",t:"Do Romberg while holding arms out  “Romberg is negative/positive. Patient maintains balance with minimal sway”",a:"romberg|rhomberg|romburg|rumberg",k:["romberg|rhomberg|romburg|rumberg","arms out|arms? (straight )?out|hold\\w* (your )?arms","negative|positive","balance","sway"],w:[10,22],p:"(closes eyes, arms out, steady)"},
 {s:23,r:"body",t:"Sit them back down. Thank you, goodbye. Wash hands.",a:"goodbye|good bye|bye\\b",k:["sit (back )?down|have a seat|back down","thank you","goodbye|good bye|bye\\b","wash|hygiene|sanitiz"],w:[14,10],ps:"sit",p:"Thank you! Bye."},
@@ -620,7 +623,7 @@ const JOIN=[[/\blateral (flexion|flection)/g,"lateralflexion"],[/\bplantar ?(fle
 [/\binternal rotation/g,"internalrotation"],[/\bexternal rotation/g,"externalrotation"],[/\bradial deviation/g,"radialdeviation"],[/\bulnar deviation/g,"ulnardeviation"],
 [/\blight tight dynamite/g,"lighttightdynamite"],[/\bflection\b/g,"flexion"],[/\binter ?costal\b/g,"intercostal"],[/\bmid ?clavicular\b/g,"midclavicular"],
 [/\bs ([12])\b/g,"s$1"],[/\ba p\b/g,"ap"],[/\bp m i\b/g,"pmi"],[/\bj v d\b/g,"jvd"],[/\bc v a\b/g,"cva"],[/\br o m\b/g,"rom"],[/\bd o b\b/g,"dob"],[/\bb p m\b/g,"bpm"],
-[/\b([rl]) ([lu]) q\b/g,"$1$2q"],[/\bcranial nerves\b/g,"cranial nerve"],[/\bdistention\b/g,"distension"],[/\bout of\b/g,"out of"]];
+[/\b([rl]) ([lu]) q\b/g,"$1$2q"],[/\bcranial nerves\b/g,"cranial nerve"],[/\bperrla?\b/g,"pupils equal round reactive to light and accommodation"],[/\beomi\b/g,"extraocular movements intact"],[/\brrr\b/g,"regular rate and rhythm"],[/\bcta\b/g,"clear to auscultation"],[/\bfrom\b(?= (of|in|at|throughout|bilateral|both|all|without|x ?4))/g,"full range of motion"],[/\bdistention\b/g,"distension"],[/\bout of\b/g,"out of"]];
 function norm(raw){
   let s=" "+String(raw).toLowerCase().replace(/[’‘`]/g,"'")+" ";
   s=s.replace(/(\d)\s*\/\s*(\d)/g,"$1 out of $2").replace(/(\d)\s*:\s*(\d)/g,"$1 to $2").replace(/\+/g," plus ").replace(/(\d)\s*mm\b/g,"$1 mm");
@@ -638,37 +641,183 @@ function norm(raw){
   return s.replace(/\s+/g," ").trim();
 }
 const RX={};function rx(p,g){const k=(g?"g":"")+p;return RX[k]||(RX[k]=new RegExp("\\b(?:"+p+")",g?"g":""))}
+// Clinical equivalents a tester would accept, keyed by the exact wording used in the guide's key words
+const SYN={
+ "bilateral":"both sides|on both sides|each side|bilat|equally on both sides",
+ "symmetric":"equal on both sides|same on both sides|symetric",
+ "intact":"normal|functioning|working|grossly intact|wnl|within normal limits",
+ "equal":"same|equally",
+ "lesion":"sores?|wounds?|rash|breaks in the skin",
+ "mass":"lumps?|nodules?",
+ "swelling":"edema|swollen",
+ "redness":"red\\b","discharge":"drainage",
+ "midline":"centered|in the middle|central",
+ "moist":"hydrated|wet",
+ "clear":"clear to auscultation",
+ "patent":"open\\b",
+ "coherent":"makes sense|appropriate|organized",
+ "cooperative":"pleasant|engaged|follows commands|following commands",
+ "relaxed":"calm|at ease|comfortable",
+ "alert":"awake|oriented|a and o|aox?\\d",
+ "kempt":"well kempt|groomed|neat|clean|tidy",
+ "no distress":"not in distress|no acute distress",
+ "upright":"sitting up|sitting straight",
+ "unlabored":"not labored|non labored|nonlabored|easy|effortless|no difficulty breathing|no shortness of breath",
+ "regular":"steady|even",
+ "adventitious":"crackles|wheez|rhonchi|rales|stridor|abnormal sounds|extra sounds",
+ "murmurs?":"gallops?|rubs?",
+ "extra (heart )?sounds":"s3|s4|gallops?|rubs?",
+ "not tender":"no tenderness|nontender|no pain",
+ "guarding":"rigid",
+ "soft":"supple",
+ "rounded":"round\\b",
+ "not distended":"flat\\b|no distension",
+ "normoactive":"normal bowel sounds|active bowel sounds|normal active",
+ "tympan":"tympany",
+ "edema":"swelling|swollen",
+ "bruis":"ecchymos|contusion",
+ "steady":"stable|balanced|smooth",
+ "independent":"without assistance|unassisted|on (her|his|their) own|no assistive",
+ "balance":"balanced|steady|stable",
+ "full":"complete",
+ "active":"arom|actively",
+ "range of motion":"\\brom\\b",
+ "5 out of 5":"5 over 5|full strength|normal strength",
+ "grade 2":"normal pulses?|2 out of 4|strong pulses?",
+ "less than 2":"within 2|brisk",
+ "capillary refill":"cap refill|capillary refill time|crt\\b",
+ "evenly distributed":"even\\b|normal hair distribution|normally distributed",
+ "varicos":"spider veins",
+ "complexion":"skin tone|ethnicity|appropriate for race|normal skin color|color is normal",
+ "involuntary":"tremors?|tics?\\b|twitch",
+ "trachea":"windpipe",
+ "articulation":"speech is clear|speaks clearly|enunciat",
+ "protrud":"sticks out|stuck out",
+ "reactive":"reacts?\\b|responsive",
+ "accommodat":"accomodat",
+ "exudate":"pus\\b",
+ "erythema":"red\\b",
+ "heaves":"heave\\b",
+ "palpable":"felt\\b|can feel",
+ "expected locations?":"normal locations?|appropriate locations?|correct locations?",
+ "regular rhythm":"regular rate and rhythm|normal sinus rhythm|regularly regular",
+ "bpm":"per minute|a minute",
+ "heart rate":"pulse is|apical pulse|apical rate",
+ "respirations?":"breathing|resp\\b|respiratory rate",
+ "breath sounds":"lung sounds",
+ "smooth":"fluid|even\\b",
+ "coordinated":"well coordinated|coordination",
+ "sensation":"feeling|sensory",
+ "gait":"walk(ing)? is",
+ "sway":"swaying",
+ "present":"heard|audible|normal bowel|active bowel|hyperactive|hypoactive",
+ "mobility":"walks|walking|ambulat|moves|gets around",
+ "no apparent distress":"no acute distress|not in distress|no distress",
+ "apparent distress":"acute distress|in distress",
+ "speech is clear":"speaks clearly|speech is normal|clear speech",
+ "sitting upright":"sitting up|sitting straight"
+};
+// Only these trigger words also start a step from an equivalent phrase (others stay literal to avoid false credit)
+const ANCHOR_SYN={"alert":"awake|a and o|aox?\\d","kempt":"well kempt|groomed","apparent distress":"acute distress|in distress","breath sounds":"lung sounds","tympan":"tympany","bowel sounds":"bowel sounds","lower limbs":"lower extremities are"};
+const RXA={};function rxAnchor(a){if(RXA[a])return RXA[a];const extra=[];for(const p of topSplit(a))if(ANCHOR_SYN[p])extra.push(ANCHOR_SYN[p]);return RXA[a]=new RegExp("\\b(?:"+a+(extra.length?"|"+extra.join("|"):"")+")","g")}
+function topSplit(g){const out=[];let d=0,st=0;for(let i=0;i<g.length;i++){const c=g[i];if(c==="(")d++;else if(c===")")d--;else if(c==="|"&&d===0){out.push(g.slice(st,i));st=i+1}}out.push(g.slice(st));return out}
+const RXL={};function rxLoose(g,gl){const k=(gl?"g":"")+g;if(RXL[k])return RXL[k];const parts=topSplit(g),extra=[];for(const p of parts)if(SYN[p])extra.push(SYN[p]);return RXL[k]=extra.length?new RegExp("\\b(?:"+g+"|"+extra.join("|")+")",gl?"g":""):rx(g,gl)}
+
+// ---- Repair medical words that dictation misheard ("Clara" -> sclera, "nice tag miss" -> nystagmus) ----
+const COMMON=new Set("about above after again against along always among another around asked because before being below between both bring check close could doing during every first going great guide having heard their there these thing think those though three through today under until using where which while would right left please going little light tight first second third fourth fifth sixth people point points pushing towards toward inside outside should little other again start stand sitting looks looking going thanks thank sorry okay alright nurse sarah state states hands hand fingers finger turn turned bring arms legs knees ankles wrists elbows shoulders chest heart lungs belly stomach water water".split(" "));
+let VOC=null,VOCL=[];const FIXC=new Map();
+const STOP=new Set('a an the at to of in on is are was be it its my your her his their our and or but if so as for with by from up down out over into this that these those not no yes ok okay look see feel hold take put move ask tell say said have has had do does did will can go get let me you we they she he i im ill one two each both all any some more most very just also then than now here there when what how why who which time side sides back front left right top area space line sounds sound like make made going doing check checking listen listening touch push pull bend turn lift'.split(' '));
+"acute pleasant oriented groomed awake calm makes sense tender normal sounds gallops crackles wheezes wheezing brisk stable steady hydrated rounded supple equally strong weak moving touch sharp dull pressure feeling ready breathe breath deeply slowly again follow finger watch smile cheeks eyebrows tongue mouth teeth gums nose ears neck spine walking sitting standing lying supine table paper cotton light pen penlight stethoscope diaphragm bell"
+ .split(" ").forEach(w=>COMMON.add(w));
+for(const k in SYN)for(const w of (k+" "+SYN[k]).replace(/[^a-z ]/g," ").split(/\s+/))if(w.length>=5)COMMON.add(w);
+function phon(w){return w.replace(/ph/g,"f").replace(/ck/g,"k").replace(/c(?=[eiy])/g,"s").replace(/[cq]/g,"k").replace(/x/g,"ks").replace(/z/g,"s").replace(/gh/g,"g").replace(/wr/g,"r").replace(/([a-z])\1+/g,"$1").replace(/(?!^)[aeiouyhw]/g,"").replace(/^[aeiouy]/,"A")}
+function lev(a,b){if(Math.abs(a.length-b.length)>4)return 99;const d=Array(b.length+1);for(let j=0;j<=b.length;j++)d[j]=j;for(let i=1;i<=a.length;i++){let prev=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}return d[b.length]}
+function buildVoc(items){VOC=new Set();for(const it of items){for(const w of norm(it.t).split(" "))if(/^[a-z]{5,}$/.test(w))VOC.add(w)}for(const w of ["normocephalic","conjunctiva","sclera","nystagmus","extraocular","oculomotor","trochlear","abducens","trigeminal","glossopharyngeal","hypoglossal","vestibulocochlear","exudate","erythema","adventitious","costovertebral","auscultate","palpate","tricuspid","pulmonic","mitral","aortic","intercostal","midclavicular","sternal","varicosities","tympanic","normoactive","umbilicus","circumduction","supination","pronation","romberg","jaeger","consensual","accommodating","dorsiflexion","inversion","eversion","abduction","adduction","flexion","extension","protrudes","articulation","uvula","buccal","mucosa","tonsils","pharynx","trachea","nares","patent","kempt","capillary","clubbing","brachial","radial","carotid","tibial","pedal","pitting","edema","guarding","percuss","quadrants","palate","lesions","symmetrical","bilaterally","acuity","cranial"])VOC.add(w);VOCL=[...VOC].map(w=>[w,phon(w)])}
+function bestVoc(w){if(FIXC.has(w))return FIXC.get(w);let best=null;
+  if(w.length>=5&&!VOC.has(w)&&!COMMON.has(w)&&/^[a-z]+$/.test(w)){const pw=phon(w);
+    for(const [v,pv] of VOCL){if(Math.abs(v.length-w.length)>4||(v[0]!==w[0]&&pv[0]!==pw[0]))continue;const e=lev(w,v)/Math.max(w.length,v.length),f=lev(pw,pv)/Math.max(pw.length,pv.length,1);
+      if((f===0&&e<=0.5&&v.length>=6)||(f<=0.25&&e<=0.4)){const sc=e+f;if(!best||sc<best.sc)best={v,sc}}}}
+  FIXC.set(w,best);return best}
+// Known ways dictation mangles the hard words in this guide
+const MISHEAR=[[/\b(clara|sclara|sklera|scleral|claire a)\b/g,"sclera"],[/\b(rumba|rhumba|rom berg|rhom berg|rumberg|romburg|rhomburg|rum burg|rumbert)\b/g,"romberg"],
+ [/\b(you view la|you vela|you bula|uvla|you vula|uvu la|ovula)\b/g,"uvula"],[/\b(fair inks|fairings|farinks|fair rinks|fair rings|feringx|faren?x)\b/g,"pharynx"],
+ [/\b(a rhythm (uh|a)|arithma|erythma|a rith ema|erythemia|erythemia|eric thema|air if a ma)\b/g,"erythema"],[/\b(nice tag (miss|mess|mus)|nystagmas|nistagmus|nice dagmus|nice stag miss)\b/g,"nystagmus"],
+ [/\b(exit date|exu date|exudates?|ex you date|exodate)\b/g,"exudate"],[/\b(very cosities|vary cosities|varicose cities|very cosity)\b/g,"varicosities"],
+ [/\b(tim panic|tympani|timpanic|tim panik)\b/g,"tympanic"],[/\b(try cuspid|tri cuspid|try cusp it)\b/g,"tricuspid"],[/\bmetal (area|valve)\b/g,"mitral $1"],
+ [/\b(pull monic|pulmonary area)\b/g,"pulmonic"],[/\b(normal cephalic|norma cephalic|normo cephalic|normal sephalic)\b/g,"normocephalic"],
+ [/\b(con junk tiva|conjunctive a|conjunctivitis is pink)\b/g,"conjunctiva"],[/\b(adventitious|advent ishes|adventures)\b/g,"adventitious"],
+ [/\b(costa vertebral|costovertebral)\b/g,"costovertebral"],[/\b(umbilical us|umbilicals)\b/g,"umbilicus"],[/\b(oscultate|ascultate|auscultates)\b/g,"auscultate"],
+ [/\b(kept|camped)\b(?= (sitting|and sitting|alert))/g,"kempt"],[/\b(alert kept|alert camped)\b/g,"alert kempt"],[/\b(dorsal flexion|door c flexion)\b/g,"dorsiflexion"],[/\b(plantar|planter) flexion\b/g,"plantarflexion"],
+ [/\b(super nation)\b/g,"supination"],[/\b(pro nation)\b/g,"pronation"],[/\b(circum duction)\b/g,"circumduction"],[/\b(ab duction)\b/g,"abduction"],[/\b(add duction|ad duction)\b/g,"adduction"],
+ [/\b(nairs|nares?)\b/g,"nares"],[/\b(buckle|buckel|bucal)\b/g,"buccal"],[/\b(mucus|mucosal?)\b(?= and gums)/g,"mucosa"]];
+function fixTokens(tok,items){if(!VOC)buildVoc(items);let str=tok.join(" ");for(const [r,v] of MISHEAR)str=str.replace(r,v);const out=str.split(" ");
+  for(let i=0;i<out.length;i++){if(VOC.has(out[i])||STOP.has(out[i])||!/^[a-z]+$/.test(out[i]))continue;
+    let pick=null;for(const n of [1,2,3]){if(i+n>out.length)break;const parts=out.slice(i,i+n);if(parts.some(x=>!/^[a-z]+$/.test(x)||(n>1&&(VOC.has(x)||STOP.has(x)||COMMON.has(x)))))break;const j=parts.join("");if(n>1&&j.length<7)continue;
+      const b=n>1&&VOC.has(j)?{v:j,sc:0}:bestVoc(j);if(b&&(n===1||b.v.length>=7)&&(!pick||b.sc<pick.sc-0.05))pick={v:b.v,n,sc:b.sc}}
+    if(pick){out[i]=pick.v;for(let k=1;k<pick.n;k++)out[i+k]="";i+=pick.n-1}}
+  return out.filter(Boolean)}
 function prep(items){
+  if(!VOC)buildVoc(items);
   const fam={};items.forEach((it,i)=>{it.i=i;it.w=it.w||[10,30];(fam[it.a]=fam[it.a]||[]).push(i)});
+  // size each step's listening window to its own line in the guide (plus a little room for rewording)
+  items.forEach(it=>{const isFam=fam[it.a].length>1;const nt=fixTokens(norm(it.t.replace(/[“”]/g,"")).split(" "),items).join(" ");const r=rx(it.a,true);r.lastIndex=0;const m=r.exec(nt);if(!m)return;
+    const ai=nt.slice(0,m.index).split(" ").filter(Boolean).length,n=nt.split(" ").length;it.lead=ai;it.tail=n-ai-1;if(!isFam&&!it.n&&!it.nb)it.w=[ai+3,Math.ceil((n-ai-1)*1.3)+4]});
   items.forEach(it=>{it.fam=fam[it.a].length>1?fam[it.a]:null;it.pts=it.k.length});
   return items;
 }
-function grade(items,text){
-  const s=norm(text),tok=s?s.split(" "):[];
+function grade(items,text,opt){
+  const strict=!!(opt&&opt.strict);
+  const tok=(()=>{const s0=norm(text);return s0?fixTokens(s0.split(" "),items):[]})(),s=tok.join(" ");
   const starts=[];let c=0;for(const t of tok){starts.push(c);c+=t.length+1}
   const tokAt=ci=>{let lo=0,hi=starts.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(starts[m]<=ci)lo=m;else hi=m-1}return lo};
-  const occ={};const anchors=a=>{if(occ[a])return occ[a];const r=rx(a,true),out=[];r.lastIndex=0;let m;while((m=r.exec(s))){out.push(tokAt(m.index));if(m[0].length===0)r.lastIndex++}return occ[a]=out};
+  const occ={};const anchors=a=>{if(occ[a])return occ[a];const r=strict?rx(a,true):rxAnchor(a),out=[];r.lastIndex=0;let m;while((m=r.exec(s))){out.push(tokAt(m.index));if(m[0].length===0)r.lastIndex++}return occ[a]=out};
   const win=(it,p)=>tok.slice(Math.max(0,p-it.w[0]),p+it.w[1]+1).join(" ");
-  const evalAt=(it,p)=>{const ws=win(it,p);if(it.n&&rx(it.n).test(ws))return null;return it.k.map(g=>rx(g).test(ws))};
-  const res=items.map(()=>({hits:null,score:0,pos:-1}));
-  const better=(i,h,p)=>{const sc=h.filter(Boolean).length;if(sc>res[i].score){res[i]={hits:h,score:sc,pos:p}}};
-  // pass 1: distinctive anchors
+  // returns per key word: 2 = said as written, 1 = said differently but accepted, 0 = missing
+  const evalAt=(it,p)=>{const ws=win(it,p);if(it.n&&rx(it.n).test(ws))return null;if(it.nb&&rx(it.nb).test(tok.slice(Math.max(0,p-6),p+2).join(" ")))return null;return it.k.map(g=>rx(g).test(ws)?2:(!strict&&rxLoose(g).test(ws)?1:0))};
+  const res=items.map(()=>({hits:null,alt:null,score:0,pos:-1}));
+  const better=(i,h,p)=>{const sc=h.filter(Boolean).length,ex=h.filter(v=>v===2).length;const r=res[i];if(sc>r.score||(sc===r.score&&sc>0&&ex>(r.ex||0))){res[i]={hits:h.map(Boolean),alt:h.map(v=>v===1),score:sc,ex,pos:p}}};
+  // pass 1: distinctive anchors, anywhere in the exam (order doesn't matter)
   items.forEach(it=>{if(it.fam||it.g)return;for(const p of anchors(it.a)){const h=evalAt(it,p);if(h)better(it.i,h,p)}});
-  const tl=res.map((r,i)=>[r.pos,items[i].s]).filter(x=>x[0]>=0&&res[0]!==undefined).sort((a,b)=>a[0]-b[0]);
-  const secAt=p=>{let s=null;for(const [q,sec] of tl){if(q<=p)s=sec;else{if(s===null)s=sec;break}}return s};
-  const near=(it,p)=>{const S=secAt(p);return S===null||Math.abs(S-it.s)<=1};
-  // pass 2: section-gated generic items
-  items.forEach(it=>{if(!it.g||it.fam)return;for(const p of anchors(it.a)){if(!near(it,p))continue;const h=evalAt(it,p);if(h)better(it.i,h,p)}});
-  // pass 3: families (same anchor, e.g. "flexion"): each occurrence goes to one member
+  const tl=res.map((r,i)=>[r.pos,items[i].s]).filter(x=>x[0]>=0);
+  // what section is she talking about around token p? judged from nearby distinctive findings, not from her order
+  const ctx=(sec,p)=>{let v=0;for(const [q,s2] of tl){const d=Math.abs(q-p);if(d>70)continue;if(s2===sec)v+=3;else if(Math.abs(s2-sec)===1)v+=1}return v};
+  // pass 2: generic items count only where the surrounding talk is about their section
+  items.forEach(it=>{if(!it.g||it.fam)return;for(const p of anchors(it.a)){if(tl.length&&ctx(it.s,p)===0)continue;const h=evalAt(it,p);if(h)better(it.i,h,p)}});
+  // pass 3: shared terms (flexion, extension, rotation, breath sounds...): each time she says one, give it to the joint she's talking about
   const done={};
   items.forEach(it=>{if(!it.fam||done[it.a])return;done[it.a]=1;const claimed=new Set();
-    for(const p of anchors(it.a)){
-      const S=secAt(p);let best=null;
-      for(const j of it.fam){const m=items[j];const dS=S===null?0:Math.abs(S-m.s);if(dS>2)continue;const h=evalAt(m,p);if(!h)continue;if(dS==2&&!h.every(Boolean))continue;
-        const sc=h.filter(Boolean).length,key=(claimed.has(j)?0:1000)+sc*10-(S===null?0:Math.abs(S-m.s))-j*0.001;
+    for(const p of anchors(it.a)){let best=null;
+      for(const j of it.fam){const m=items[j];const h=evalAt(m,p);if(!h)continue;const cue=h.length>1&&h[0]>0,cx=ctx(m.s,p);
+        if(!cue&&cx===0&&tl.length)continue;
+        let pf=0;if(m.pref){const before=tok.slice(Math.max(0,p-40),p);const rr=rx(m.pref,true);let last=-1;before.forEach((w,ix)=>{if(rx(m.pref).test(w))last=ix});if(last>=0){let other=-1;for(const jj of it.fam){const o=items[jj];if(o.pref&&o!==m)before.forEach((w,ix)=>{if(rx(o.pref).test(w))other=Math.max(other,ix)})}if(last>other)pf=80}}
+        const key=(cue?100:0)+pf+(claimed.has(j)?0:50)+Math.min(cx,30)*2+h.filter(Boolean).length-j*0.001;
         if(!best||key>best.key)best={j,h,key}}
       if(best){claimed.add(best.j);better(best.j,best.h,p)}
     }});
+  // final check: re-score each step using only words between the neighbouring steps, so no step borrows a word from the line before or after it
+  // where a step's matched words actually sit (first/last token), used as the boundary for its neighbours
+  const spans=new Map();
+  const evalSpan=(it,lo,hi)=>{lo=Math.max(0,lo);const ws=tok.slice(lo,hi+1).join(" ");if(it.n&&rx(it.n).test(ws))return null;
+    const st=[];let c2=0;for(let k=lo;k<=hi&&k<tok.length;k++){st.push(c2);c2+=tok[k].length+1}
+    const ti=ci=>{let a=0;for(let k=0;k<st.length;k++)if(st[k]<=ci)a=k;return lo+a};let first=1e9,last=-1;
+    const h=it.k.map(g=>{let r0=rx(g),v=2;if(!r0.test(ws)){if(strict)return 0;r0=rxLoose(g);v=1;if(!r0.test(ws))return 0}
+      const rg=new RegExp(r0.source,"g");let m;while((m=rg.exec(ws))){const a=ti(m.index),b=ti(m.index+Math.max(0,m[0].length-1));first=Math.min(first,a);last=Math.max(last,b);if(m[0].length===0)rg.lastIndex++}return v});
+    return {h,first,last}};
+  const clipScore=(it,i,p,marks)=>{let lo=p-it.w[0],hi=p+it.w[1];
+    for(const [q,j] of marks){if(j===i||q===p)continue;const o=items[j],sp=spans.get(j);
+      const sLo=sp?Math.min(sp[0],q):q-(o.lead!=null?o.lead:0),sHi=sp?Math.max(sp[1],q):q+(o.tail!=null?o.tail:0);
+      if(q<p&&sHi>=lo)lo=Math.max(lo,Math.min(sHi+1,p));      // the step before ends here
+      if(q>p&&sLo<=hi)hi=Math.min(hi,Math.max(sLo-1,p))}      // the step after starts here
+    return evalSpan(it,lo,hi)};
+  const res0=res.map(r=>({...r}));
+  for(let pass=0;pass<3;pass++){const marks=res.map((r,i)=>[r.pos,i]).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0]);const next=[];
+    res0.forEach((r,i)=>{if(r.pos<0)return;const it=items[i];if(it.lead==null)return;
+      // re-check every place this step could have been said, now that neighbours are known, and keep the best honest score
+      const cands=it.fam?[res[i].pos>=0?res[i].pos:r.pos]:anchors(it.a).filter(p=>!it.g||!tl.length||ctx(it.s,p)>0);let best=null,bp=-1,bs=-1,be=-1;
+      for(const p of cands){const e=clipScore(it,i,p,marks);if(!e)continue;const sc=e.h.filter(Boolean).length,ex=e.h.filter(v=>v===2).length;if(sc>bs||(sc===bs&&ex>be)){bs=sc;be=ex;best=e;bp=p}}
+      next.push([i,best,bp,bs,be])});
+    for(const [i,best,bp,bs,be] of next){if(!best||bs<=0){res[i]={hits:null,alt:null,score:0,pos:-1};spans.delete(i);continue}
+      res[i]={hits:best.h.map(Boolean),alt:best.h.map(v=>v===1),score:bs,ex:be,pos:bp};spans.set(i,[best.first,best.last])}}
   let got=0,tot=0;items.forEach((it,i)=>{tot+=it.pts;got+=res[i].score});
   return {res,got,tot};
 }
@@ -702,7 +851,7 @@ const short=t=>{const m=t.match(/“([^”]+)/);let s=(m?m[1]:t).trim();return s
 /* ---------- state ---------- */
 let paused=false,accum=0,segStart=0;
 let running=false,finished=false,t0=0,elapsed=0,timer=null,last=null,overrides=new Set(),seen=new Set(),replied=new Set(),posed=new Set(),mode="test";
-let partialTxt="";const pend=new Map(),animated=new Set();
+let partialTxt="";const strictOn=()=>{const e=document.getElementById("strictTog");return !!(e&&e.checked)};const pend=new Map(),animated=new Set();
 const talk=$("talk");
 
 /* ---------- 3D patient ---------- */
@@ -881,7 +1030,7 @@ function stripEchoes(raw){if(!echoes.length)return raw;let s=norm(raw);for(const
 /* ---------- grading loop ---------- */
 const regionOf={};let prevSeen=new Set();ITEMS.forEach(it=>{const r=it.t.match(/Aortic|Pulmonic|Tricuspid|Mitral|Maximal|heart rate|thrills|pulsations/i)?"heart":it.r==="lungs"?"chest":it.r;(regionOf[r]=regionOf[r]||[]).push(it.i);it.reg=r});
 function scored(){
-  const g=grade(ITEMS,stripEchoes(talk.value+" "+partialTxt));
+  const g=grade(ITEMS,stripEchoes(talk.value+" "+partialTxt),{strict:strictOn()});
   overrides.forEach(i=>{g.res[i]={...g.res[i],score:ITEMS[i].pts,ov:1}});
   g.got=0;g.tot=0;ITEMS.forEach((it,i)=>{if(inScope(i)){g.got+=g.res[i].score;g.tot+=it.pts}});
   return g}
@@ -1057,11 +1206,12 @@ function paceNow(){if(!running||!runTarget||!last||!last.tot)return null;const t
 
 /* ---------- results: debrief / checklist / pace ---------- */
 let rview="debrief";
-function chipHTML(i){const it=ITEMS[i],r=last.res[i],full=r.score>=it.pts;const miss=it.k.filter((k,j)=>!(r.hits&&r.hits[j])&&!r.ov).map(lbl);
-  return `<span class="chp${full?"":" p"}">${full?"✓":"½"} ${esc(short(it.t))}${it.crit?" ♥":""} ${r.score}/${it.pts}${full?"":` <small>· missing: ${esc(miss.join(", "))}</small>`}</span>`}
+function altWords(i){const it=ITEMS[i],r=last.res[i];return r.alt&&!r.ov?it.k.filter((k,j)=>r.alt[j]).map(lbl):[]}
+function chipHTML(i){const it=ITEMS[i],r=last.res[i],full=r.score>=it.pts;const miss=it.k.filter((k,j)=>!(r.hits&&r.hits[j])&&!r.ov).map(lbl),aw=altWords(i);
+  return `<span class="chp${full?"":" p"}${aw.length?" w":""}">${full?"✓":"½"} ${esc(short(it.t))}${it.crit?" ♥":""} ${r.score}/${it.pts}${full?"":` <small>· missing: ${esc(miss.join(", "))}</small>`}${aw.length?` <small>· accepted your wording; the guide says: <b>${esc(aw.join(", "))}</b></small>`:""}</span>`}
 function debriefHTML(){const raw=(lastText||"").trim();if(!raw)return '<p class="empty">No words were recorded in this run.</p>';
   const chunks=[];(raw.match(/[^.!?]+[.!?]*/g)||[raw]).forEach(p=>{const w=p.trim().split(/\s+/).filter(Boolean);for(let i=0;i<w.length;i+=18)chunks.push(w.slice(i,i+18).join(" "))});
-  let acc=0;const starts=chunks.map(c=>{const st=acc;acc+=norm(c).split(" ").filter(Boolean).length;return st});
+  let acc=0;const starts=chunks.map(c=>{const st=acc;const n0=norm(c);acc+=n0?fixTokens(n0.split(" "),ITEMS).length:0;return st});
   const chunkOf=pos=>{let k=0;for(let j=0;j<starts.length;j++)if(starts[j]<=pos)k=j;return k};
   const earned={},skipped={};let anchor=-1;
   ITEMS.forEach((it,i)=>{if(!inScope(i))return;const r=last.res[i];
@@ -1092,7 +1242,7 @@ function checklistHTML(){let h=`<div class="filters">${[["all","Everything"],["c
   ITEMS.forEach((it,i)=>{if(!inScope(i))return;const st=status(i);if(filt==="c"?!it.crit:(filt!=="all"&&filt!==st))return;any=true;
     const sec=SECTIONS[it.s];if(sec!==ps){h+=`<div class="sec">${esc(sec)}</div>`;ps=sec}
     const r=last.res[i];const missing=it.k.filter((k,j)=>!(r.hits&&r.hits[j])&&!r.ov).map(lbl);
-    h+=`<div class="it ${st}"><span class="ic">${st==="o"?"✓":st==="p"?"½":"✕"}</span><div><div class="t">${esc(it.t)}${it.crit?HEART:""}</div>${st!=="o"?`<div class="miss">Missing: ${missing.map(m=>`<em>${esc(m)}</em>`).join(", ")}</div>`:""}${st!=="o"?`<button type="button" data-ov="${i}">I said it</button>`:r.ov?`<button type="button" data-un="${i}">Undo credit</button>`:""}</div><span class="pts">${r.score}/${it.pts}</span></div>`});
+    h+=`<div class="it ${st}"><span class="ic">${st==="o"?"✓":st==="p"?"½":"✕"}</span><div><div class="t">${esc(it.t)}${it.crit?HEART:""}</div>${st!=="o"?`<div class="miss">Missing: ${missing.map(m=>`<em>${esc(m)}</em>`).join(", ")}</div>`:""}${altWords(i).length?`<div class="miss" style="color:var(--ceil)">Accepted your wording. The guide says: <b>${esc(altWords(i).join(", "))}</b></div>`:""}${st!=="o"?`<button type="button" data-ov="${i}">I said it</button>`:r.ov?`<button type="button" data-un="${i}">Undo credit</button>`:""}</div><span class="pts">${r.score}/${it.pts}</span></div>`});
   if(!any)h+=`<p class="empty">Nothing here. Nice.</p>`;return h}
 let filt="all";
 function status(i){const r=last.res[i],it=ITEMS[i];return r.score>=it.pts?"o":r.score>0?"p":"m"}
@@ -1101,11 +1251,11 @@ function renderResults(){
   const g=last,pct=g.tot?Math.round(100*g.got/g.tot):0;const n={o:0,p:0,m:0};ITEMS.forEach((it,i)=>{if(inScope(i))n[status(i)]++});const cm=critMissed(),vd=verdict();
   let h=`<div class="res-top"><div class="ring" style="${!vd.pass?"color:var(--miss)":isFull()?"color:var(--ok)":""}">${pct}%<small>${runKind==="drill"&&scope?"<b>Drill: "+esc(SECTIONS[drillSec])+"</b><br>":""}${isFull()?(vd.pass?'<b style="color:var(--ok)">PASS: 90% or higher, every ♥ step done</b><br>':"<b>FAIL: "+(vd.cm?"critical step missed":"")+(vd.cm&&vd.low?" and ":"")+(vd.low?"under 90%":"")+"</b><br>"):(cm.length?"<b>FAIL: critical step missed</b><br>":"")}${g.got} of ${g.tot} points · ${fmt(elapsed)} of ${fmt(LIMIT)}${timeUp?" · time ran out":""}</small></div>
   <div><div class="chips"><span class="chip m">${n.m} missed</span><span class="chip p">${n.p} partly said</span><span class="chip o">${n.o} complete</span></div>
-  <p class="hint" style="margin-top:10px">Misheard something you really said? Open <b>Checklist</b> and tap <b>I said it</b>.</p></div></div>
+  <p class="hint" style="margin-top:10px">${(c=>c?`<b style="color:var(--ceil)">${c} step${c>1?"s":""} accepted in your own words</b>: dashed outline in the Debrief shows the guide’s exact wording. `:"")(ITEMS.filter((it,i)=>inScope(i)&&altWords(i).length).length)}Misheard something you really said? Open <b>Checklist</b> and tap <b>I said it</b>.</p></div></div>
   ${ncrit()?(cm.length?`<div class="failbox" role="alert"><b>Automatic fail: critical safety step missed</b>These ${HEART} steps can never be forgotten. Missed:<ul>${cm.map(it=>`<li>${esc(it.t.replace(/[“”]/g,""))}</li>`).join("")}</ul></div>`:`<div class="passbox"><b>All ${ncrit()} critical safety steps done ${HEART}</b>Every heart step was acknowledged.</div>`):""}
   ${isFull()&&vd.low?`<div class="failbox" role="alert"><b>Under 90%: you need 90% to pass</b>You scored ${pct}%. That's ${Math.ceil(g.tot*PASS/100)-g.got} more points to reach 90% (${Math.ceil(g.tot*PASS/100)} of ${g.tot}). The Debrief below shows exactly what to add.</div>`:""}
   <div class="vtabs">${[["debrief","Debrief"],["check","Checklist"],["pace","Pace"]].map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${rview===k}">${l}</button>`).join("")}</div>
-  ${rview==="debrief"?`<p class="hint">Your words, in order. Green = earned, amber = partly said, red = skipped (shown where it fits in the Assessment Guide).</p>`+debriefHTML():rview==="pace"?paceHTML():checklistHTML()}`;
+  ${rview==="debrief"?`<p class="hint">Your words, in order. Green = earned, amber = partly said, red = skipped (shown where it fits in the Assessment Guide). A dashed outline means you said it right in your own words; it shows the guide’s exact wording to learn.</p>`+debriefHTML():rview==="pace"?paceHTML():checklistHTML()}`;
   $("resBody").innerHTML=h;
   const f=!vd.pass;$("scorePill").textContent=pct+"%"+(f?" · FAIL":isFull()?" · PASS":"");$("scorePill").style.background=f?"var(--miss)":isFull()?"var(--ok)":"";
 }
@@ -1169,6 +1319,11 @@ $("poop").addEventListener("click",()=>$("poop").classList.remove("on"));
 function closeParty(){$("party").classList.remove("on");cancelAnimationFrame(partyRAF)}
 $("party").addEventListener("click",closeParty);
 
+try{$("strictTog").checked=localStorage.getItem("h2t-strict")==="1"}catch(e){}
+$("strictTog").addEventListener("change",()=>{try{localStorage.setItem("h2t-strict",$("strictTog").checked?"1":"0")}catch(e){}const was=running;update();if(finished&&!was){renderResults()}});
+// preview links for the end screens: add #celebrate or #poop to the address
+function previewHash(){if(location.hash==="#celebrate")celebrate();else if(location.hash==="#poop")poop({pct:84,cm:0,low:true})}
+addEventListener("hashchange",previewHash);setTimeout(previewHash,400);
 /* ---------- tabs ---------- */
 function showTab(t){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));["exam","results","sheet","history"].forEach(s=>$(s).hidden=s!==t);if(t==="results")renderResults()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
